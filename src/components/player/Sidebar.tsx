@@ -1,7 +1,7 @@
 import { SidebarToggleIcon } from '../ui/SidebarToggleIcon';
 import React, { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Home, Library, DownloadCloud, HardDrive, Keyboard, Settings, User, LayoutDashboard } from "lucide-react";
+import { Home, Library, DownloadCloud, HardDrive, Keyboard, Settings, User, LayoutDashboard, FolderPlus } from "lucide-react";
 import { useDownloads } from "./DownloadsContext";
 import { useAdminEdit } from "../admin/AdminEditContext";
 import { AdminPencil } from "../admin/AdminEditWidgets";
@@ -222,6 +222,25 @@ export const Sidebar = ({
                 title="Editar texto del botón Mis descargas"
               />
             )}
+          </div>
+        </button>
+
+        <button
+          onClick={() => onViewChange("mymusic")}
+          className={`flex items-center w-full h-11 rounded-xl font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400 cursor-pointer overflow-hidden ${
+            currentView === "mymusic" ? "text-white bg-white/10 shadow-sm" : "text-white/60 hover:text-white hover:bg-white/5"
+          }`}
+          title="Agregar mi música"
+          aria-label="Agregar mi música desde tu equipo"
+        >
+          <div className="w-11 h-11 flex items-center justify-center shrink-0">
+            <FolderPlus className="w-5 h-5 shrink-0" aria-hidden="true" />
+          </div>
+          <div
+            className="flex-1 min-w-0 pr-3 flex items-center overflow-hidden whitespace-nowrap transition-all duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]"
+            style={{ opacity: isCollapsed ? 0 : 1, transform: isCollapsed ? 'translateX(-8px)' : 'translateX(0)', maxWidth: isCollapsed ? '0px' : '180px' }}
+          >
+            <span className="truncate">Agregar música</span>
           </div>
         </button>
 

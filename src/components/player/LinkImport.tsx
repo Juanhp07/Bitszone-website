@@ -1,0 +1,137 @@
+import React, { useState } from 'react';
+import { Link2, Play, Trash2 } from 'lucide-react';
+import { youtubeId, parseVideoTitle } from '../../lib/musicLink';
+import { findSong } from '../../lib/localLibrary';
+import type { Track, Album } from './types';
+
+type Video = { id: string; title: string; artist?: string; album?: string; cover?: string; year?: string; genre?: string; duration?: number };
+
+/** Title and channel from YouTube, then album and cover from iTunes. */
+async function describe(id: string): Promise<Video> {
+  let raw = 'Video de YouTube', channel = '';
+  try {
+    const res = await fetch(`https://www.youtube.com/oembed?format=json&url=https://www.youtube.com/watch?v=${id}`);
+    if (res.ok) ({ title: raw, author_name: channel } = await res.json());
+  } catch { /* keep the generic title */ }
+  const { artist, title } = parseVideoTitle(raw, channel);
+  const hit = await findSong(title, artist);
+  return {
+    id,
+    title: hit?.trackName ?? title,
+    artist: hit?.artistName ?? (artist || 'YouTube'),
+    album: hit?.collectionName ?? 'YouTube',
+    cover: hit?.artworkUrl100?.replace('100x100', '600x600') ?? `https://i.ytimg.com/vi/${id}/hqdefault.jpg`,
+    year: hit?.releaseDate?.slice(0, 4) ?? '',
+    genre: hit?.primaryGenreName ?? '',
+    duration: hit?.trackTimeMillis ?? 0,
+  };
+}
+
+// negative like the user's files, and stable per video so favorites keep pointing at it
+const numericId = (id: string) => -([...id].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 1e12, 7) + 1);
+
+function asTrack(v: Video): [Track, Album] {
+  const track: Track = {
+    id: numericId(v.id), title: v.title, artist: v.artist!, duration: v.duration ?? 0, previewUrl: `youtube:${v.id}`,
+    trackNumber: 1, albumId: `youtube-${v.id}`, albumTitle: v.album, albumCover: v.cover, albumYear: v.year,
+  };
+  return [track, { id: track.albumId!, title: v.album!, artist: v.artist!, coverUrl: v.cover!, year: v.year ?? '', genre: v.genre ?? '', trackCount: 1, tracks: [track] }];
+}
+const KEY = 'bz_youtube_links';
+const load = (): Video[] => { try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch { return []; } };
+
+/** Paste a link: a direct audio file is saved to the library; a YouTube link plays in the Bitszone player. */
+export const LinkImport = ({ onFile, onPlayTrack }: { onFile: (file: File) => Promise<void>; onPlayTrack: (track: Track, album: Album) => void }) => {
+  const [text, setText] = useState('');
+  const [status, setStatus] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [videos, setVideos] = useState<Video[]>(load);
+
+  const save = (list: Video[]) => { setVideos(list); localStorage.setItem(KEY, JSON.stringify(list)); };
+  const play = async (video: Video) => {
+    const full = video.artist ? video : await describe(video.id); // links saved by the first version have no details
+    if (full !== video) save(videos.map(v => (v.id === full.id ? full : v)));
+    onPlayTrack(...asTrack(full));
+  };
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    let url: URL;
+    try { url = new URL(text.trim()); } catch { return setStatus('Eso no parece un link.'); }
+    if (url.protocol !== 'https:' && url.protocol !== 'http:') return setStatus('Eso no parece un link.');
+
+    setBusy(true);
+    setStatus('Revisando el link…');
+    try {
+      const id = youtubeId(url);
+      if (id) {
+        const video = await describe(id);
+        save([video, ...videos.filter(v => v.id !== id)]);
+        play(video);
+        setStatus('');
+        setText('');
+        return;
+      }
+
+      if (/(^|\.)spotify\.com$/.test(url.hostname)) return setStatus('Los links de Spotify todavía no se pueden agregar.');
+
+      const res = await fetch(url);
+      if (!res.ok) return setStatus('El sitio no entregó el archivo.');
+      const blob = await res.blob();
+      let name = url.pathname.split('/').pop() || 'cancion';
+      try { name = decodeURIComponent(name); } catch { /* keep it encoded */ }
+      if (!blob.type.startsWith('audio/') && !/\.(mp3|m4a|flac|ogg|wav)$/i.test(name)) {
+        return setStatus('Ese link no es un archivo de audio. Usa el link directo al MP3.');
+      }
+      setStatus('');
+      setText('');
+      await onFile(new File([blob], name, { type: blob.type }));
+    } catch {
+      setStatus('Ese sitio no deja descargar desde el navegador. Baja el archivo y agrégalo con «Agregar canciones».');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className="mb-8">
+      <form onSubmit={submit} className="flex gap-2">
+        <label className="flex-1 min-w-0 flex items-center gap-2 h-11 px-4 rounded-full bg-white/5 focus-within:ring-2 focus-within:ring-purple-400">
+          <Link2 className="w-4 h-4 shrink-0 text-white/50" aria-hidden="true" />
+          <input
+            value={text}
+            onChange={e => setText(e.target.value)}
+            aria-label="Link de la música"
+            placeholder="Pega un link de YouTube o de un MP3"
+            className="w-full bg-transparent text-white placeholder:text-white/40 outline-none text-base md:text-sm"
+          />
+        </label>
+        <button disabled={busy || !text.trim()} className="h-11 px-5 rounded-full bg-white/10 hover:bg-white/20 text-white font-semibold cursor-pointer disabled:opacity-50">
+          Agregar
+        </button>
+      </form>
+      <p role="status" className="text-sm text-white/60 mt-2 empty:hidden">{status}</p>
+
+      {videos.length > 0 && (
+        <div className="mt-4">
+          <h2 className="text-base font-bold text-white mb-1">Links de YouTube <span className="font-normal text-sm text-white/45">(necesitan internet)</span></h2>
+          {videos.map(video => (
+            <div key={video.id} className="flex items-center gap-2 rounded-xl hover:bg-white/5">
+              <button onClick={() => play(video)} className="flex-1 min-w-0 flex items-center gap-3 h-14 px-3 text-left cursor-pointer">
+                <img src={video.cover ?? `https://i.ytimg.com/vi/${video.id}/default.jpg`} alt="" className="w-10 h-10 rounded-md object-cover shrink-0" />
+                <span className="truncate text-white">{video.title}{video.artist && <span className="text-white/45"> · {video.artist}</span>}</span>
+                <Play className="w-4 h-4 shrink-0 text-white/50" aria-hidden="true" />
+              </button>
+              <button
+                onClick={() => save(videos.filter(v => v.id !== video.id))}
+                aria-label={`Quitar ${video.title}`}
+                className="w-11 h-11 shrink-0 flex items-center justify-center text-white/40 hover:text-rose-400 cursor-pointer"
+              >
+                <Trash2 className="w-4 h-4" aria-hidden="true" />
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+};

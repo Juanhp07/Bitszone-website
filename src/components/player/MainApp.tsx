@@ -6,6 +6,9 @@ import { MiniPlayer } from './MiniPlayer';
 import { CatalogView, resetCatalogSection } from './CatalogView';
 import { AlbumView } from './AlbumView';
 import { DownloadsView } from './DownloadsView';
+import { MyMusicView } from './MyMusicView';
+import { localSongUrl } from '../../lib/localLibrary';
+import { attachYoutube, detachYoutube } from '../../lib/youtubeAudio';
 import { LibraryView } from './LibraryView';
 import { ImmersivePlayer } from './ImmersivePlayer';
 import { LyricsSidebar } from './LyricsSidebar';
@@ -394,6 +397,9 @@ export const MainApp = ({
         document.title = artistName ? `${artistName} — Artista • Bitszone` : "Artista • Bitszone";
         break;
       }
+      case 'mymusic':
+        document.title = "Mi música • Bitszone";
+        break;
       case 'downloads':
         document.title = "Mis Descargas • Bitszone";
         break;
@@ -671,6 +677,9 @@ export const MainApp = ({
   };
 
   const findWorkingUrl = async (track: Track, album: Album): Promise<string | null> => {
+    if (track.previewUrl.startsWith('youtube:')) return track.previewUrl;
+    if (track.id < 0) return localSongUrl(track.id); // the user's own file
+
     const rawTitle = track.title;
     const noFeat = rawTitle.replace(/\s*[\(\[]feat\..*?[\)\]]/i, '');
     const cleanChars = rawTitle.replace(/[?¿!¡]/g, '');
@@ -822,6 +831,9 @@ export const MainApp = ({
         }, 500);
         return;
       }
+
+      if (workingUrl.startsWith('youtube:')) attachYoutube(audioRef.current, workingUrl.slice(8));
+      else detachYoutube(audioRef.current);
 
       if (audioRef.current.src !== workingUrl) {
         audioRef.current.src = workingUrl;
@@ -1272,6 +1284,7 @@ export const MainApp = ({
                       onOpenPlayer={() => { setImmersiveTab("pistas"); setIsPlayerExpanded(true); }}
                     />
                   )}
+                  {currentView === 'mymusic' && <MyMusicView onPlayTrack={handlePlayTrack} />}
                   {currentView === 'downloads' && <DownloadsView type="downloads" albums={albums} onPlayTrack={handlePlayTrack} onSelectAlbum={handleSelectAlbum} />}
                   {currentView.startsWith('library') && <LibraryView albums={albums} handlePlayTrack={handlePlayTrack} handleSelectAlbum={handleSelectAlbum} currentView={currentView} setCurrentView={navigate} />}
                   {currentView === 'artist' && selectedArtist && (
