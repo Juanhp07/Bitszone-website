@@ -1,7 +1,7 @@
 import type { ReactNode, ComponentType } from 'react';
 import { motion } from 'framer-motion';
 
-export type SectionType = 'downloads' | 'favorites' | 'licenses' | 'playlists';
+export type SectionType = 'downloads' | 'favorites' | 'licenses' | 'playlists' | 'mymusic';
 
 // rgb of each section's accent: only used as a soft glow and a gradient tint, never as a flat block
 const ACCENT: Record<SectionType, string> = {
@@ -9,6 +9,7 @@ const ACCENT: Record<SectionType, string> = {
   favorites: '168, 85, 247',
   licenses: '250, 204, 21',
   playlists: '34, 197, 94',
+  mymusic: '192, 132, 252',
 };
 
 /** Header of the library sections: glass icon tile over a soft accent glow, title, and stat pills. */

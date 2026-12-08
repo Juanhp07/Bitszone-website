@@ -98,9 +98,9 @@ export const LinkImport = ({ onFile, onPlayTrack }: { onFile: (file: File) => Pr
 
   return (
     <section className="mb-8">
-      <form onSubmit={submit} className="flex gap-2">
-        <label className="flex-1 min-w-0 flex items-center gap-2 h-11 px-4 rounded-full bg-white/5 focus-within:ring-2 focus-within:ring-purple-400">
-          <Link2 className="w-4 h-4 shrink-0 text-white/50" aria-hidden="true" />
+      <form onSubmit={submit} className="flex flex-col sm:flex-row gap-2.5">
+        <label className="relative flex-1 min-w-0 flex items-center gap-2.5 h-10 px-4 rounded-full bg-white/[0.07] hover:bg-white/[0.09] focus-within:bg-white/[0.12] focus-within:ring-1 focus-within:ring-white/25 backdrop-blur-xl transition-[background-color,box-shadow] duration-300 group">
+          <Link2 className="w-4 h-4 shrink-0 text-white/45 group-focus-within:text-white transition-colors" aria-hidden="true" />
           <input
             value={text}
             onChange={e => setText(e.target.value)}
@@ -109,42 +109,54 @@ export const LinkImport = ({ onFile, onPlayTrack }: { onFile: (file: File) => Pr
             className="w-full bg-transparent text-white placeholder:text-white/40 outline-none text-base md:text-sm"
           />
         </label>
-        <button disabled={busy || !text.trim()} className="h-11 px-5 rounded-full bg-white/10 hover:bg-white/20 text-white font-semibold cursor-pointer disabled:opacity-50">
+        <button
+          disabled={busy || !text.trim()}
+          className="h-10 px-5 rounded-full bg-white/[0.07] hover:bg-white/[0.14] backdrop-blur-xl text-white text-sm font-medium cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed transition-colors shrink-0"
+        >
           Agregar
         </button>
       </form>
-      <p role="status" className="text-sm text-white/60 mt-2 empty:hidden">{status}</p>
+      <p role="status" className="text-sm text-white/60 mt-2.5 px-2 empty:hidden">{status}</p>
 
       {videos.length > 0 && (
-        <div className="mt-4">
-          <h2 className="text-base font-bold text-white mb-1">Links de YouTube <span className="font-normal text-sm text-white/45">(necesitan internet)</span></h2>
-          {videos.map(video => (
-            <div key={video.id} className="flex items-center gap-2 rounded-xl hover:bg-white/5">
-              <button onClick={() => play(video)} className="flex-1 min-w-0 flex items-center gap-3 h-14 px-3 text-left cursor-pointer">
-                <img src={video.cover ?? `https://i.ytimg.com/vi/${video.id}/default.jpg`} alt="" className="w-10 h-10 rounded-md object-cover shrink-0" />
-                <span className="truncate text-white">{video.title}{video.artist && <span className="text-white/45"> · {video.artist}</span>}</span>
-                <Play className="w-4 h-4 shrink-0 text-white/50" aria-hidden="true" />
-              </button>
-              <button
-                onClick={async e => {
-                  const { clientX: x, clientY: y } = e;
-                  const [track, album] = asTrack(video.artist ? video : await describe(video.id));
-                  setMenu({ track, album, x, y });
-                }}
-                aria-label={`Más opciones para ${video.title}`}
-                className="w-11 h-11 shrink-0 flex items-center justify-center text-white/40 hover:text-white cursor-pointer"
-              >
-                <MoreHorizontal className="w-4 h-4" aria-hidden="true" />
-              </button>
-              <button
-                onClick={() => save(videos.filter(v => v.id !== video.id))}
-                aria-label={`Quitar ${video.title}`}
-                className="w-11 h-11 shrink-0 flex items-center justify-center text-white/40 hover:text-rose-400 cursor-pointer"
-              >
-                <Trash2 className="w-4 h-4" aria-hidden="true" />
-              </button>
-            </div>
-          ))}
+        <div className="mt-6">
+          <div className="flex items-center justify-between px-3 pb-2 mb-1">
+            <h2 className="text-white/40 text-[10px] font-bold tracking-widest uppercase">
+              Links de YouTube <span className="font-normal text-white/35 normal-case tracking-normal">(requieren conexión)</span>
+            </h2>
+          </div>
+          <div className="flex flex-col gap-1">
+            {videos.map(video => (
+              <div key={video.id} className="flex items-center gap-2 rounded-2xl hover:bg-white/[0.06] transition-colors px-2">
+                <button onClick={() => play(video)} className="flex-1 min-w-0 flex items-center gap-3 h-14 px-2 text-left cursor-pointer group/yt">
+                  <img src={video.cover ?? `https://i.ytimg.com/vi/${video.id}/default.jpg`} alt="" className="w-10 h-10 rounded-lg object-cover shrink-0 shadow-[0_6px_16px_rgba(0,0,0,0.4)]" />
+                  <span className="truncate text-sm md:text-base text-white font-medium">
+                    {video.title}
+                    {video.artist && <span className="text-white/45 font-normal"> · {video.artist}</span>}
+                  </span>
+                  <Play className="w-4 h-4 shrink-0 text-white/45 group-hover/yt:text-white transition-colors ml-auto" aria-hidden="true" />
+                </button>
+                <button
+                  onClick={async e => {
+                    const { clientX: x, clientY: y } = e;
+                    const [track, album] = asTrack(video.artist ? video : await describe(video.id));
+                    setMenu({ track, album, x, y });
+                  }}
+                  aria-label={`Más opciones para ${video.title}`}
+                  className="w-10 h-10 shrink-0 rounded-full flex items-center justify-center text-white/40 hover:text-white hover:bg-white/[0.06] transition-colors cursor-pointer"
+                >
+                  <MoreHorizontal className="w-4 h-4" aria-hidden="true" />
+                </button>
+                <button
+                  onClick={() => save(videos.filter(v => v.id !== video.id))}
+                  aria-label={`Quitar ${video.title}`}
+                  className="w-10 h-10 shrink-0 rounded-full flex items-center justify-center text-white/40 hover:text-rose-400 hover:bg-white/[0.06] transition-colors cursor-pointer"
+                >
+                  <Trash2 className="w-4 h-4" aria-hidden="true" />
+                </button>
+              </div>
+            ))}
+          </div>
         </div>
       )}
       {menu && <TrackMenu track={menu.track} album={menu.album} anchor={menu} onClose={() => setMenu(null)} hideGoToAlbum />}
