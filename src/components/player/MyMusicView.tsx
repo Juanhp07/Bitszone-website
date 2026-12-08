@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Plus, Play, Trash2, Music, ExternalLink, Check, ChevronDown } from 'lucide-react';
+import { MoreHorizontal, Plus, Play, Trash2, Music, ExternalLink, Check, ChevronDown } from 'lucide-react';
 import { listSongs, importSong, removeSong, localSongUrl, albumTracklist, toTrack, toAlbum, norm, type LocalSong } from '../../lib/localLibrary';
 import { LinkImport } from './LinkImport';
+import { TrackMenu } from './TrackMenu';
 import type { Track, Album } from './types';
 
 const SOURCES = [
@@ -18,6 +19,7 @@ export const MyMusicView = ({ onPlayTrack }: { onPlayTrack: (track: Track, album
   const [progress, setProgress] = useState('');
   const [dragging, setDragging] = useState(false);
   const [open, setOpen] = useState<{ id: Album['id']; list: { title: string; number: number }[] | null } | null>(null);
+  const [menu, setMenu] = useState<{ track: Track; album: Album; x: number; y: number } | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const busy = useRef(false);
   const toast = (msg: string) => window.dispatchEvent(new CustomEvent('show-toast', { detail: msg }));
@@ -128,6 +130,13 @@ export const MyMusicView = ({ onPlayTrack }: { onPlayTrack: (track: Track, album
                   <span className="truncate text-white">{track.title}</span>
                 </button>
                 <button
+                  onClick={e => setMenu({ track, album, x: e.clientX, y: e.clientY })}
+                  aria-label={`Más opciones para ${track.title}`}
+                  className="w-11 h-11 shrink-0 flex items-center justify-center text-white/40 hover:text-white cursor-pointer"
+                >
+                  <MoreHorizontal className="w-4 h-4" aria-hidden="true" />
+                </button>
+                <button
                   onClick={() => removeSong(track.id).then(refresh)}
                   aria-label={`Quitar ${track.title} de Mi música`}
                   title="Quitar (no borra el archivo de tu equipo)"
@@ -160,6 +169,8 @@ export const MyMusicView = ({ onPlayTrack }: { onPlayTrack: (track: Track, album
           </section>
         );
       })}
+
+      {menu && <TrackMenu track={menu.track} album={menu.album} anchor={menu} onClose={() => setMenu(null)} hideGoToAlbum />}
 
       <section className="mt-10">
         <h2 className="text-base font-bold text-white mb-3">Dónde conseguir música legalmente</h2>
