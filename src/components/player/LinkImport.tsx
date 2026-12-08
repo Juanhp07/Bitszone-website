@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Link2, Play, Trash2 } from 'lucide-react';
+import { Link2, MoreHorizontal, Play, Trash2 } from 'lucide-react';
+import { TrackMenu } from './TrackMenu';
 import { youtubeId, parseVideoTitle } from '../../lib/musicLink';
 import { findSong } from '../../lib/localLibrary';
 import type { Track, Album } from './types';
@@ -31,11 +32,12 @@ async function describe(id: string): Promise<Video> {
 const numericId = (id: string) => -([...id].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 1e12, 7) + 1);
 
 function asTrack(v: Video): [Track, Album] {
+  const album = v.album && v.album !== 'YouTube' ? v.album : 'From YouTube';
   const track: Track = {
     id: numericId(v.id), title: v.title, artist: v.artist!, duration: v.duration ?? 0, previewUrl: `youtube:${v.id}`,
-    trackNumber: 1, albumId: `youtube-${v.id}`, albumTitle: 'From YouTube', albumCover: v.cover, albumYear: v.year,
+    trackNumber: 1, albumId: `youtube-${v.id}`, albumTitle: album, albumCover: v.cover, albumYear: v.year,
   };
-  return [track, { id: track.albumId!, title: 'From YouTube', artist: v.artist!, coverUrl: v.cover!, year: v.year ?? '', genre: v.genre ?? '', trackCount: 1, tracks: [track] }];
+  return [track, { id: track.albumId!, title: album, artist: v.artist!, coverUrl: v.cover!, year: v.year ?? '', genre: v.genre ?? '', trackCount: 1, tracks: [track] }];
 }
 const KEY = 'bz_youtube_links';
 const load = (): Video[] => { try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch { return []; } };
@@ -46,6 +48,8 @@ export const LinkImport = ({ onFile, onPlayTrack }: { onFile: (file: File) => Pr
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
   const [videos, setVideos] = useState<Video[]>(load);
+
+  const [menu, setMenu] = useState<{ track: Track; album: Album; x: number; y: number } | null>(null);
 
   const save = (list: Video[]) => { setVideos(list); localStorage.setItem(KEY, JSON.stringify(list)); };
   const play = async (video: Video) => {
@@ -122,6 +126,17 @@ export const LinkImport = ({ onFile, onPlayTrack }: { onFile: (file: File) => Pr
                 <Play className="w-4 h-4 shrink-0 text-white/50" aria-hidden="true" />
               </button>
               <button
+                onClick={async e => {
+                  const { clientX: x, clientY: y } = e;
+                  const [track, album] = asTrack(video.artist ? video : await describe(video.id));
+                  setMenu({ track, album, x, y });
+                }}
+                aria-label={`Más opciones para ${video.title}`}
+                className="w-11 h-11 shrink-0 flex items-center justify-center text-white/40 hover:text-white cursor-pointer"
+              >
+                <MoreHorizontal className="w-4 h-4" aria-hidden="true" />
+              </button>
+              <button
                 onClick={() => save(videos.filter(v => v.id !== video.id))}
                 aria-label={`Quitar ${video.title}`}
                 className="w-11 h-11 shrink-0 flex items-center justify-center text-white/40 hover:text-rose-400 cursor-pointer"
@@ -132,6 +147,7 @@ export const LinkImport = ({ onFile, onPlayTrack }: { onFile: (file: File) => Pr
           ))}
         </div>
       )}
+      {menu && <TrackMenu track={menu.track} album={menu.album} anchor={menu} onClose={() => setMenu(null)} hideGoToAlbum />}
     </section>
   );
 };

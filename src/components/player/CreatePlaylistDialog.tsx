@@ -22,9 +22,13 @@ export const CreatePlaylistDialog = ({
   const fileRef = useRef<HTMLInputElement>(null);
   const reduce = useReducedMotion();
 
+  // reset only when it opens: `onClose` changes on every parent render and was wiping what you typed
+  useEffect(() => {
+    if (open) { setName(''); setCover(null); setError(''); }
+  }, [open]);
+
   useEffect(() => {
     if (!open) return;
-    setName(''); setCover(null); setError('');
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.stopPropagation();
