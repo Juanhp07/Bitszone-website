@@ -379,7 +379,7 @@ export const MiniPlayer = ({
           </button>
           {/* Botón de reproducción estilo vinilo giratorio y cristal esmerilado (igual al reproductor gigante) */}
           <button
-            className="w-[50px] h-[50px] md:w-13 md:h-13 flex items-center justify-center rounded-full text-white transition-all border border-white/20 shadow-[0_0_20px_rgba(255,255,255,0.18)] hover:shadow-[0_0_28px_rgba(255,255,255,0.35)] group/vplay relative overflow-hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400 cursor-pointer shrink-0 hover:scale-105 active:scale-95"
+            className="w-[50px] h-[50px] md:w-13 md:h-13 flex items-center justify-center rounded-full text-white transition-all border border-white/30 shadow-[inset_0_1px_1px_rgba(255,255,255,0.45),0_8px_20px_rgba(0,0,0,0.35)] group/vplay relative overflow-hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400 cursor-pointer shrink-0 hover:scale-105 active:scale-95"
             onClick={togglePlay}
             title={isPlaying ? "Pausar (Espacio)" : "Reproducir (Espacio)"}
             aria-label={isPlaying ? "Pausar reproducción" : "Iniciar reproducción"}
@@ -391,11 +391,11 @@ export const MiniPlayer = ({
               className="absolute inset-0 w-full h-full rounded-full animate-spin"
               style={{ animationDuration: '12s', animationPlayState: isPlaying ? 'running' : 'paused' }}
             >
-              <img src={(track.albumCover || album.coverUrl)} className="w-full h-full object-cover scale-110" alt="" />
+              <img src={(track.albumCover || album.coverUrl)} className="w-full h-full object-cover scale-125 blur-[5px] saturate-[1.2] brightness-[0.7]" alt="" />
             </div>
 
             {/* Frosted Glass Overlay */}
-            <div className="absolute inset-0 bg-white/20 backdrop-blur-md transition-colors group-hover/vplay:bg-white/30" />
+            <div className="absolute inset-0 bg-black/20 group-hover/vplay:bg-black/10 bg-[radial-gradient(120%_160%_at_50%_0%,rgba(255,255,255,0.22),rgba(255,255,255,0.03))] transition-colors" />
 
             {/* Vinyl Grooves Details */}
             <div className="absolute inset-0.5 rounded-full border border-white/30 mix-blend-overlay pointer-events-none" />

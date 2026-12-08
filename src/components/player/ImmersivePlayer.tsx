@@ -7,6 +7,7 @@ import { EqBars } from '../ui/EqBars';
 import { MarqueeTitle } from '../ui/MarqueeTitle';
 import { PopSwap } from '../ui/PopSwap';
 import { NowPlayingToggle } from '../ui/NowPlayingToggle';
+import { coverGlass, CoverGlassFill } from '../ui/CoverGlass';
 import { LiquidTabs } from '../ui/LiquidTabs';
 import { usePlayback } from './PlaybackContext';
 import { usePlaylists, withAlbumInfo } from './PlaylistsContext';
@@ -986,7 +987,7 @@ export const ImmersivePlayer = ({
 
                 <button
                   onClick={(e) => { e.stopPropagation(); togglePlay(); }}
-                  className="w-[76px] h-[76px] md:w-24 md:h-24 flex items-center justify-center rounded-full text-white transition-all border border-white/20 shadow-[0_0_30px_rgba(255,255,255,0.15)] hover:shadow-[0_0_40px_rgba(255,255,255,0.3)] group relative overflow-hidden focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-purple-400 cursor-pointer shrink-0"
+                  className="w-[76px] h-[76px] md:w-24 md:h-24 flex items-center justify-center rounded-full text-white transition-all border border-white/30 shadow-[inset_0_1px_1px_rgba(255,255,255,0.45),0_16px_40px_rgba(0,0,0,0.35)] group relative overflow-hidden focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-purple-400 cursor-pointer shrink-0"
                   title={isPlaying ? "Pausar reproducción" : "Iniciar reproducción"}
                   aria-label={isPlaying ? "Pausar reproducción" : "Iniciar reproducción"}
                   aria-pressed={isPlaying}
@@ -997,11 +998,11 @@ export const ImmersivePlayer = ({
                     className="absolute inset-0 w-full h-full rounded-full animate-spin"
                     style={{ animationDuration: '12s', animationPlayState: isPlaying ? 'running' : 'paused' }}
                   >
-                    <img src={(track.albumCover || album.coverUrl)} className="w-full h-full object-cover scale-110" alt="" />
+                    <img src={(track.albumCover || album.coverUrl)} className="w-full h-full object-cover scale-125 blur-[5px] saturate-[1.2] brightness-[0.7]" alt="" />
                   </div>
 
                   {/* Frosted Glass Overlay */}
-                  <div className="absolute inset-0 bg-white/20 backdrop-blur-md transition-colors group-hover:bg-white/30" />
+                  <div className="absolute inset-0 bg-black/20 group-hover:bg-black/10 bg-[radial-gradient(120%_160%_at_50%_0%,rgba(255,255,255,0.22),rgba(255,255,255,0.03))] transition-colors" />
 
                   {/* Vinyl Grooves Details */}
                   <div className="absolute inset-1 rounded-full border border-white/30 mix-blend-overlay pointer-events-none" />
@@ -1106,8 +1107,10 @@ export const ImmersivePlayer = ({
            {/* Top Tabs (PISTAS / LETRA / COLA) - Left-aligned Liquid Glass Pill */}
            {/* a fixed 4.5rem above the list (which starts at 19vh), so the gap is the same on any screen height */}
            <div className="md:absolute md:top-[calc(19vh-4.5rem)] md:left-6 md:right-12 xl:left-4 xl:right-[8rem] w-full md:w-auto mb-6 md:mb-0 shrink-0 z-40 flex items-center justify-between gap-3 px-5 md:px-0">
-              <div className="rounded-full p-1.5 w-[min(290px,calc(100vw-6.5rem))] sm:w-[330px] md:w-auto md:flex-1 md:min-w-0 md:max-w-[385px] bg-white/10 hover:bg-white/15 backdrop-blur-2xl border border-white/20 shadow-[0_8px_30px_rgba(0,0,0,0.35)] transition-all duration-300">
+              <div className={`${coverGlass} relative rounded-full p-1.5 w-[min(290px,calc(100vw-6.5rem))] sm:w-[330px] md:w-auto md:flex-1 md:min-w-0 md:max-w-[385px] transition-all duration-300`}>
+                <CoverGlassFill cover={coverSource} />
                 <LiquidTabs
+                  className="z-10"
                   value={currentTab}
                   onChange={handleTabSelect}
                   tabs={[
