@@ -5,6 +5,7 @@ import { HeroSection } from '../components/HeroSection';
 import { FeatureSection } from '../components/FeatureSection';
 import { ProblemSection } from '../components/ProblemSection';
 import { FAQSection } from '../components/FAQSection';
+import { ContactSection } from '../components/ContactSection';
 import { SmoothScroll } from '../components/ui/SmoothScroll';
 import MoltenMetal from '../components/ui/MoltenMetal';
 import HeroBackgroundFade from '../components/ui/HeroBackgroundFade';
@@ -49,6 +50,7 @@ import { CinematicFooter } from '../components/ui/motion-footer';
       <FeatureSection client:only="react" />
       <ProblemSection client:visible />
       <FAQSection client:visible />
+      <ContactSection client:visible />
     </main>
 
     <CinematicFooter client:load />

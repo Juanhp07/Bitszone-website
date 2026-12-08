@@ -84,13 +84,22 @@ export const AuthContainer = () => {
   const digitRefs = useRef<(HTMLInputElement | null)[]>([]);
 
   const reduceMotion = useReducedMotion();
-  const intro = useMotionValue(reduceMotion ? 1 : 0);
+  const intro = useMotionValue(1);
+
   useEffect(() => {
-    if (reduceMotion) { intro.set(1); return; }
-    // the background drives `intro`; if it never does (no WebGL), reveal anyway
-    const t = setTimeout(() => { if (intro.get() === 0) animate(intro, 1, { duration: 0.6 }); }, 2500);
-    return () => clearTimeout(t);
-  }, [reduceMotion, intro]);
+    try {
+      const stored = sessionStorage.getItem('bz_prefill_email') || localStorage.getItem('bz_prefill_email');
+      if (stored && stored.trim()) {
+        setEmail(stored.trim());
+        return;
+      }
+    } catch {}
+    const params = new URLSearchParams(window.location.search);
+    const prefill = params.get('email');
+    if (prefill && prefill.trim()) {
+      setEmail(prefill.trim());
+    }
+  }, []);
   // the card is uncovered from its bottom edge upwards, as the wave passes over it
   const cardReveal = useTransform(intro, [0.18, 0.72], [0, 1], { clamp: true });
   const cardMask = useTransform(cardReveal, (v) => (v >= 1 ? 'none' : `linear-gradient(to top, #000 ${v * 150 - 50}%, transparent ${v * 150}%)`));
@@ -102,7 +111,7 @@ export const AuthContainer = () => {
 
   const MemoizedBackgrounds = useMemo(() => (
     <div className="absolute inset-0 z-0">
-      <GradientASCII colors={['#8a3aed', '#9c55f7', '#d05adc', '#bb38f8']} glow={0.15} grain={0.05} flicker={0.06} speed={0.55} introSeconds={BG_INTRO_SECONDS} introProgress={intro} gradientOpacity={0.85} style={{ filter: 'brightness(0.92)' }} />
+      <GradientASCII colors={['#8a3aed', '#9c55f7', '#d05adc', '#bb38f8']} glow={0.15} grain={0.05} flicker={0.06} speed={0.55} intro={false} gradientOpacity={0.85} style={{ filter: 'brightness(0.92)' }} />
       {/* vignette: keeps the vivid glow near the top and eases the edges so it doesn't tire the eyes */}
       <div className="absolute inset-0 pointer-events-none" style={{ background: 'radial-gradient(ellipse 120% 95% at 50% 15%, transparent 45%, rgba(5,5,10,0.22) 80%, rgba(5,5,10,0.5) 100%)' }} />
     </div>
@@ -118,6 +127,10 @@ export const AuthContainer = () => {
   const afterSignIn = (session: { user: { app_metadata?: any } }) => {
     if (handled.current) return;
     handled.current = true;
+    try {
+      sessionStorage.removeItem('bz_prefill_email');
+      localStorage.removeItem('bz_prefill_email');
+    } catch {}
     setMethod(session.user.app_metadata?.provider === 'google' ? 'google' : 'email');
     setStatus('success');
     setStep('done');
@@ -468,7 +481,7 @@ export const AuthContainer = () => {
                       </div>
                       <input
                         type={showPassword ? 'text' : 'password'}
-                        placeholder="Contraseña"
+                        placeholder="Ingresa tu contraseña"
                         value={password}
                         onChange={(e) => { setPassword(e.target.value); setPasswordError(''); }}
                         onKeyDown={(e) => e.key === 'Enter' && signInWithPassword()}

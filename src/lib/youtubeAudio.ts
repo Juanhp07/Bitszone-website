@@ -17,7 +17,8 @@ const emit = (type: string) => active?.dispatchEvent(new Event(type));
 function createPlayer(): Promise<any> {
   return creating ??= new Promise((ok, fail) => {
     box = document.createElement('div');
-    box.style.cssText = 'position:fixed;right:12px;bottom:calc(112px + env(safe-area-inset-bottom));width:min(356px,calc(100vw - 24px));height:200px;z-index:9000;border-radius:14px;overflow:hidden;box-shadow:0 12px 32px rgba(0,0,0,.5);background:#000';
+    box.setAttribute('aria-hidden', 'true');
+    box.style.cssText = 'position:fixed;left:-9999px;top:-9999px;width:200px;height:200px;opacity:0;pointer-events:none;overflow:hidden;z-index:-1';
     box.appendChild(document.createElement('div'));
     document.body.appendChild(box);
 
@@ -49,7 +50,6 @@ function createPlayer(): Promise<any> {
 async function play() {
   const p = await createPlayer();
   if (!active) return;
-  box!.style.display = 'block';
   p.setVolume(volume * 100);
   return new Promise<void>((ok, fail) => {
     waiting = { ok, fail };
@@ -91,7 +91,6 @@ export function detachYoutube(audio: HTMLAudioElement) {
   clearInterval(ticker);
   waiting = null;
   player?.stopVideo();
-  if (box) box.style.display = 'none';
   active = null;
   for (const prop of PROPS) delete (audio as any)[prop];
 }

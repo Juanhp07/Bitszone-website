@@ -12,7 +12,7 @@ export const cardStyle: React.CSSProperties = {
 };
 
 export const inputClass =
-  'w-full pl-12 pr-4 py-4 text-base leading-normal bg-black/30 border border-white/25 rounded-xl text-white placeholder-white/75 focus:placeholder-white focus:outline-none focus:border-purple-400 focus:ring-1 focus:ring-purple-400 transition-all text-left';
+  'w-full pl-12 pr-4 py-4 text-base leading-normal bg-black/30 border border-white/25 rounded-xl text-white placeholder-white/45 focus:placeholder-white/30 focus:outline-none focus:border-purple-400 focus:ring-1 focus:ring-purple-400 transition-all text-left';
 
 export const slide = {
   initial: { opacity: 0, x: 28 },
