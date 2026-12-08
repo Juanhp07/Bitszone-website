@@ -33,9 +33,9 @@ const numericId = (id: string) => -([...id].reduce((n, c) => (n * 31 + c.charCod
 function asTrack(v: Video): [Track, Album] {
   const track: Track = {
     id: numericId(v.id), title: v.title, artist: v.artist!, duration: v.duration ?? 0, previewUrl: `youtube:${v.id}`,
-    trackNumber: 1, albumId: `youtube-${v.id}`, albumTitle: v.album, albumCover: v.cover, albumYear: v.year,
+    trackNumber: 1, albumId: `youtube-${v.id}`, albumTitle: 'From YouTube', albumCover: v.cover, albumYear: v.year,
   };
-  return [track, { id: track.albumId!, title: v.album!, artist: v.artist!, coverUrl: v.cover!, year: v.year ?? '', genre: v.genre ?? '', trackCount: 1, tracks: [track] }];
+  return [track, { id: track.albumId!, title: 'From YouTube', artist: v.artist!, coverUrl: v.cover!, year: v.year ?? '', genre: v.genre ?? '', trackCount: 1, tracks: [track] }];
 }
 const KEY = 'bz_youtube_links';
 const load = (): Video[] => { try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch { return []; } };
