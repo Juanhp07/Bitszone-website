@@ -1,3 +1,4 @@
+import { albumKey } from '../../lib/localLibrary';
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import type { Track, Album } from './types';
 import { userStorage, useUserStorageVersion } from '../../lib/userStorage';
@@ -30,6 +31,10 @@ interface DownloadsContextType {
   clearLicenses: () => void;
   removeAlbumFromLicenses: (albumId: string) => void;
 }
+
+// links saved before they were grouped by album had one album per video
+const regroup = (t: Track): Track =>
+  String(t.albumId).startsWith('youtube-') && t.albumTitle && t.albumTitle !== 'From YouTube' ? { ...t, albumId: albumKey(t.albumTitle, t.artist) } : t;
 
 const DownloadsContext = createContext<DownloadsContextType | undefined>(undefined);
 
@@ -86,13 +91,13 @@ export const DownloadsProvider = ({ children }: { children: React.ReactNode }) =
     const savedFavs = userStorage.getItem('bz_favorites');
     if (savedFavs) {
       try {
-        setFavoriteTracks(JSON.parse(savedFavs));
+        setFavoriteTracks(JSON.parse(savedFavs).map(regroup));
       } catch (e) {}
     }
     const savedLicenses = userStorage.getItem('bz_licenses');
     if (savedLicenses) {
       try {
-        const parsed = JSON.parse(savedLicenses);
+        const parsed = JSON.parse(savedLicenses).map(regroup);
         const validLicenses: Track[] = [];
         let expiredCount = 0;
         

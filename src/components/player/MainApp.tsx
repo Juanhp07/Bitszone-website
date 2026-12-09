@@ -467,7 +467,9 @@ export const MainApp = ({
       if (repeatMode === 'one') {
         if (audioRef.current) {
           audioRef.current.currentTime = 0;
-          audioRef.current.play().then(() => setIsPlaying(true)).catch(console.error);
+          crossfadeOutRef.current = false;
+          // the end-of-song fade left the volume at zero: bring it back
+          audioRef.current.play().then(() => { setIsPlaying(true); fadeRef.current?.(1, 320); }).catch(console.error);
         }
         return;
       }
@@ -890,7 +892,7 @@ export const MainApp = ({
       setManualCount(Math.max(0, manualCount - 1));
       return;
     }
-    if (repeatMode === 'all' && queueList.length > 1) {
+    if (repeatMode === 'all' && queueList.length > 0) {
       playAt(queueList, 0);
       return;
     }

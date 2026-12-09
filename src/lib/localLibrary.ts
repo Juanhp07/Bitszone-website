@@ -107,9 +107,12 @@ export async function importSong(file: File, id: number): Promise<boolean> {
   return true;
 }
 
+/** One album per name + artist, whether the song came from a file or a link. */
+export const albumKey = (album: string, artist: string) => `local-${norm(album)}-${norm(artist)}`;
+
 export const toTrack = (s: LocalSong, previewUrl: string): Track => ({
   id: s.id, title: s.title, artist: s.artist, duration: s.duration, previewUrl,
-  trackNumber: s.trackNumber, albumId: `local-${norm(s.album)}-${norm(s.artist)}`,
+  trackNumber: s.trackNumber, albumId: albumKey(s.album, s.artist),
   albumTitle: s.album, albumCover: s.cover, albumYear: s.year, sizeMb: s.blob.size / 1048576,
 });
 

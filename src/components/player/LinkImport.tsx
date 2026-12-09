@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Link2, MoreHorizontal, Play, Trash2 } from 'lucide-react';
 import { TrackMenu } from './TrackMenu';
 import { youtubeId, parseVideoTitle } from '../../lib/musicLink';
-import { findSong } from '../../lib/localLibrary';
+import { findSong, albumKey } from '../../lib/localLibrary';
 import type { Track, Album } from './types';
 
 type Video = { id: string; title: string; artist?: string; album?: string; cover?: string; year?: string; genre?: string; duration?: number };
@@ -35,7 +35,7 @@ function asTrack(v: Video): [Track, Album] {
   const album = v.album && v.album !== 'YouTube' ? v.album : 'From YouTube';
   const track: Track = {
     id: numericId(v.id), title: v.title, artist: v.artist!, duration: v.duration ?? 0, previewUrl: `youtube:${v.id}`,
-    trackNumber: 1, albumId: `youtube-${v.id}`, albumTitle: album, albumCover: v.cover, albumYear: v.year,
+    trackNumber: 1, albumId: album === 'From YouTube' ? `youtube-${v.id}` : albumKey(album, v.artist!), albumTitle: album, albumCover: v.cover, albumYear: v.year,
   };
   return [track, { id: track.albumId!, title: album, artist: v.artist!, coverUrl: v.cover!, year: v.year ?? '', genre: v.genre ?? '', trackCount: 1, tracks: [track] }];
 }
