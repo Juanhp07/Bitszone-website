@@ -143,6 +143,7 @@ export const userStorage = {
 /** Saves what is pending (it needs the session), then signs out. Local data is cleared by the SIGNED_OUT event. */
 export const signOutUser = async () => {
   await flush();
+  try { localStorage.removeItem('bitszone_sidebar_collapsed'); } catch {}
   await supabase.auth.signOut();
 };
 

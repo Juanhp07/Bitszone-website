@@ -92,7 +92,15 @@ export const MainApp = ({
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
   const [selectedArtist, setSelectedArtist] = useState<{name: string, img: string, type?: string} | null>(null);
-  const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+  const SIDEBAR_COLLAPSED_KEY = 'bitszone_sidebar_collapsed';
+  const [isSidebarOpen, setIsSidebarOpen] = useState(() => {
+    if (typeof window === 'undefined') return true;
+    try {
+      return localStorage.getItem(SIDEBAR_COLLAPSED_KEY) !== 'true';
+    } catch {
+      return true;
+    }
+  });
   const isMobile = useIsMobile();   // phone layout (header, mini player, lyrics)
   const isCompact = useIsCompact(); // phones + tablets: the sidebar is an overlay drawer
   const [drawerReady, setDrawerReady] = useState(false);
@@ -102,9 +110,17 @@ export const MainApp = ({
     return () => clearTimeout(t);
   }, [isSidebarOpen]);
 
-  // Phones and tablets start with the drawer closed; desktop keeps the sidebar open.
+  // Phones and tablets start with the drawer closed; desktop restores saved collapsed state.
   React.useLayoutEffect(() => {
-    setIsSidebarOpen(!isCompact);
+    if (isCompact) {
+      setIsSidebarOpen(false);
+    } else {
+      try {
+        setIsSidebarOpen(localStorage.getItem(SIDEBAR_COLLAPSED_KEY) !== 'true');
+      } catch {
+        setIsSidebarOpen(true);
+      }
+    }
   }, [isCompact]);
   const [isPlayerExpanded, setIsPlayerExpanded] = useState(false);
   const [isLyricsOpen, setIsLyricsOpen] = useState(false);
@@ -1226,7 +1242,15 @@ export const MainApp = ({
                 setIsConfigOpen(!isConfigOpen);
                 if (isCompact) setIsSidebarOpen(false);
               }}
-              onToggleSidebar={() => setIsSidebarOpen(!isSidebarOpen)}
+              onToggleSidebar={() => {
+                setIsSidebarOpen(prev => {
+                  const next = !prev;
+                  if (!isCompact) {
+                    try { localStorage.setItem(SIDEBAR_COLLAPSED_KEY, String(!next)); } catch {}
+                  }
+                  return next;
+                });
+              }}
               isShortcutsOpen={isShortcutsOpen}
               isMobile={isCompact}
               isCollapsed={!isCompact && !isSidebarOpen}

@@ -148,7 +148,10 @@ export const AuthContainer = () => {
       return;
     }
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
-      if (event === 'SIGNED_IN' && session) afterSignIn(session);
+      if (event === 'SIGNED_IN' && session) {
+        try { localStorage.removeItem('bitszone_sidebar_collapsed'); } catch {}
+        afterSignIn(session);
+      }
     });
     supabase.auth.getSession().then(({ data: { session } }) => { if (session) afterSignIn(session); });
     window.history.replaceState(null, '', window.location.pathname);
