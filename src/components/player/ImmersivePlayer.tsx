@@ -735,6 +735,34 @@ export const ImmersivePlayer = ({
     };
   }, [isCoverFocused]);
 
+  const [coverCloseIdle, setCoverCloseIdle] = useState(false);
+  useEffect(() => {
+    if (!isCoverFocused) {
+      setCoverCloseIdle(false);
+      return;
+    }
+    setCoverCloseIdle(false);
+    let timer = window.setTimeout(() => setCoverCloseIdle(true), 2000);
+    const wake = () => {
+      setCoverCloseIdle(false);
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => setCoverCloseIdle(true), 2000);
+    };
+    window.addEventListener('mousemove', wake, { passive: true });
+    window.addEventListener('pointermove', wake, { passive: true });
+    window.addEventListener('pointerdown', wake, { passive: true });
+    window.addEventListener('touchstart', wake, { passive: true });
+    window.addEventListener('keydown', wake);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('mousemove', wake);
+      window.removeEventListener('pointermove', wake);
+      window.removeEventListener('pointerdown', wake);
+      window.removeEventListener('touchstart', wake);
+      window.removeEventListener('keydown', wake);
+    };
+  }, [isCoverFocused]);
+
   useEffect(() => {
     const handleEsc = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && isExpanded) {
@@ -1815,18 +1843,24 @@ export const ImmersivePlayer = ({
         {/* Pure text-only "Cerrar" button for 3D focused cover */}
         <AnimatePresence>
           {isCoverFocused && (
-            <motion.button
+            <div
               key="focused-cover-close"
-              type="button"
-              onClick={closeCoverFocus}
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0, transition: { delay: 0.14, duration: 0.4, ease: [0.22, 1, 0.36, 1] } }}
-              exit={{ opacity: 0, y: 6, transition: { duration: 0.18, ease: 'easeIn' } }}
               style={{ top: coverFlipDelta.closeBtnTop }}
-              className="fixed left-1/2 -translate-x-1/2 z-[60] px-4 py-2 bg-transparent border-0 text-[15px] md:text-base font-medium tracking-[0.04em] text-white/35 hover:text-white active:scale-95 transition-[color,transform,filter] duration-300 cursor-pointer select-none drop-shadow-[0_1px_6px_rgba(0,0,0,0.35)] hover:drop-shadow-[0_2px_12px_rgba(0,0,0,0.65)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 rounded-lg"
+              className={`fixed left-1/2 -translate-x-1/2 z-[60] transition-opacity duration-500 ${
+                coverCloseIdle ? 'opacity-0 pointer-events-none' : 'opacity-100 pointer-events-auto'
+              }`}
             >
-              Cerrar
-            </motion.button>
+              <motion.button
+                type="button"
+                onClick={closeCoverFocus}
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0, transition: { delay: 0.14, duration: 0.4, ease: [0.22, 1, 0.36, 1] } }}
+                exit={{ opacity: 0, y: 6, transition: { duration: 0.18, ease: 'easeIn' } }}
+                className="px-4 py-2 bg-transparent border-0 text-[15px] md:text-base font-medium tracking-[0.04em] text-white/35 hover:text-white active:scale-95 transition-[color,transform,filter] duration-300 cursor-pointer select-none drop-shadow-[0_1px_6px_rgba(0,0,0,0.35)] hover:drop-shadow-[0_2px_12px_rgba(0,0,0,0.65)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 rounded-lg"
+              >
+                Cerrar
+              </motion.button>
+            </div>
           )}
         </AnimatePresence>
 
