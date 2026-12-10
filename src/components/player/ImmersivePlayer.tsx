@@ -991,7 +991,7 @@ export const ImmersivePlayer = ({
                 {/* Vinyl peeking out (desktop), spinning only while playing */}
                 <div
                   aria-hidden="true"
-                  className={`hidden md:block absolute top-[5%] bottom-[5%] right-[5%] aspect-square transition-[opacity,transform] duration-400 ease-[cubic-bezier(0.32,0.72,0,1)] ${
+                  className={`hidden md:block absolute top-[5%] bottom-[5%] right-[5%] aspect-square transition-[opacity,transform] duration-[240ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
                     coverBusy ? 'opacity-0 translate-x-0 scale-90 pointer-events-none' : 'opacity-100 translate-x-[48%] scale-100'
                   }`}
                 >
@@ -1014,7 +1014,7 @@ export const ImmersivePlayer = ({
                     x: isCoverFocused ? coverFlipDelta.tx : 0,
                     y: isCoverFocused ? coverFlipDelta.ty : 0,
                   }}
-                  transition={{ duration: 0.56, ease: [0.32, 0.72, 0, 1] }}
+                  transition={{ duration: isCoverFocused ? 0.54 : 0.42, ease: [0.32, 0.72, 0, 1] }}
                   onAnimationComplete={() => {
                     if (!isCoverFocused) setCoverReturning(false);
                   }}
@@ -1117,7 +1117,7 @@ export const ImmersivePlayer = ({
                 {/* Actions dock for the song (desktop), literally identical to AlbumView dock + volume control */}
                 <div
                   ref={volDockRef}
-                  className={`hidden md:block absolute -bottom-4 -right-2 z-20 transition-[opacity,transform] duration-350 ease-[cubic-bezier(0.32,0.72,0,1)] ${
+                  className={`hidden md:block absolute -bottom-4 -right-2 z-20 transition-[opacity,transform] duration-[220ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
                     coverBusy ? 'opacity-0 scale-95 pointer-events-none' : 'opacity-100 scale-100'
                   }`}
                 >
