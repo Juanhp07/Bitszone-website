@@ -251,19 +251,23 @@ export const ImmersivePlayer = ({
   const isYoutubeTrack = Boolean(track?.previewUrl?.startsWith('youtube:'));
 
   const [currentTab, setCurrentTab] = useState<"pistas" | "letra" | "cola" | "inmersion">(
-    activeTab === "letra" ? "letra" : activeTab === "cola" ? "cola" : (activeTab === "inmersion" && !isYoutubeTrack) ? "inmersion" : "pistas"
+    activeTab === "letra" ? "letra" : (activeTab === "inmersion" && !isYoutubeTrack) ? "inmersion" : "cola"
   );
 
   useEffect(() => {
     if (activeTab === "letra" || activeTab === "cola" || activeTab === "pistas" || activeTab === "inmersion") {
-      setCurrentTab(activeTab === "inmersion" && isYoutubeTrack ? "pistas" : activeTab);
+      if (activeTab === "pistas" || (activeTab === "inmersion" && isYoutubeTrack)) {
+        setCurrentTab("cola");
+      } else {
+        setCurrentTab(activeTab);
+      }
     }
   }, [activeTab, isYoutubeTrack]);
 
   useEffect(() => {
     if (isYoutubeTrack && currentTab === "inmersion") {
-      setCurrentTab("pistas");
-      onTabChange?.("pistas");
+      setCurrentTab("cola");
+      onTabChange?.("cola");
     }
   }, [isYoutubeTrack, currentTab, onTabChange]);
 
@@ -695,7 +699,7 @@ export const ImmersivePlayer = ({
     const isActive = currentTab === 'inmersion';
     return (
       <button
-        onClick={() => handleTabSelect(isActive ? 'pistas' : 'inmersion')}
+        onClick={() => handleTabSelect(isActive ? 'cola' : 'inmersion')}
         className={`group flex items-center h-10 md:h-11 rounded-full backdrop-blur-2xl border shadow-[0_8px_30px_rgba(0,0,0,0.35)] transition-[width,padding,background-color,border-color,box-shadow] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400 cursor-pointer overflow-hidden select-none ${
           isActive
             ? 'w-auto px-3.5 md:px-4 gap-2 bg-purple-600/35 border-purple-400/80 text-white shadow-[0_0_24px_rgba(168,85,247,0.4)]'
@@ -802,7 +806,7 @@ export const ImmersivePlayer = ({
 
         {/* Botón Minimizar estilo circular Liquid Glass con expansión suave a texto en hover y auto-ocultado tras 3s */}
         <div
-          className={`absolute top-3 md:top-8 xl:top-10 left-3 md:left-8 xl:left-10 z-50 transition-opacity duration-500 ${
+          className={`absolute top-3 md:top-4 xl:top-5 left-3 md:left-4 xl:left-5 z-50 transition-opacity duration-500 ${
             controlsIdle ? 'opacity-0 pointer-events-none' : 'opacity-100 pointer-events-auto'
           }`}
         >
@@ -884,27 +888,53 @@ export const ImmersivePlayer = ({
                   {volPopoverOpen && (
                     <div
                       onClick={(e) => e.stopPropagation()}
-                      className="absolute bottom-full right-0 mb-3 z-50 flex items-center gap-3 px-4 py-2.5 rounded-full bg-black/70 backdrop-blur-2xl border border-white/25 shadow-[0_16px_40px_rgba(0,0,0,0.55)]"
+                      className="absolute bottom-full right-0 mb-3.5 z-50 flex items-center gap-3.5 px-5 py-3.5 rounded-full bg-black/25 backdrop-blur-2xl backdrop-saturate-[1.8] border border-white/30 shadow-[inset_0_1px_1px_rgba(255,255,255,0.4),0_16px_40px_rgba(0,0,0,0.45)]"
                     >
                       <button
                         type="button"
                         onClick={() => setVolume?.((volume || 0) === 0 ? (lastVolRef.current || 100) : 0)}
-                        className="text-white/80 hover:text-white transition-colors cursor-pointer shrink-0"
+                        className="text-white/85 hover:text-white transition-colors cursor-pointer shrink-0"
                         title={(volume || 0) === 0 ? 'Activar sonido' : 'Silenciar'}
                         aria-label={(volume || 0) === 0 ? 'Activar sonido' : 'Silenciar'}
                       >
-                        <VolIcon className="w-4 h-4" aria-hidden="true" />
+                        <VolIcon className="w-5 h-5" aria-hidden="true" />
                       </button>
-                      <input
-                        type="range"
-                        min={0}
-                        max={100}
-                        value={Math.round(volume || 0)}
-                        onChange={(e) => setVolume?.(Number(e.target.value))}
+                      <div
+                        role="slider"
+                        tabIndex={0}
                         aria-label="Volumen"
-                        className="w-28 h-1.5 accent-purple-400 cursor-pointer"
-                      />
-                      <span className="text-xs font-medium text-white/80 tabular-nums w-8 text-right">
+                        aria-valuemin={0}
+                        aria-valuemax={100}
+                        aria-valuenow={Math.round(volume || 0)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'ArrowRight' || e.key === 'ArrowUp') { e.preventDefault(); setVolume?.(Math.min(100, (volume || 0) + 5)); }
+                          if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') { e.preventDefault(); setVolume?.(Math.max(0, (volume || 0) - 5)); }
+                        }}
+                        onPointerDown={(e) => {
+                          e.stopPropagation();
+                          e.currentTarget.setPointerCapture(e.pointerId);
+                          const r = e.currentTarget.getBoundingClientRect();
+                          const pct = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+                          setVolume?.(Math.round(pct * 100));
+                        }}
+                        onPointerMove={(e) => {
+                          if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
+                          const r = e.currentTarget.getBoundingClientRect();
+                          const pct = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+                          setVolume?.(Math.round(pct * 100));
+                        }}
+                        className="relative w-44 h-3 rounded-full bg-white/20 cursor-pointer touch-none flex items-center"
+                      >
+                        <div
+                          className="h-full rounded-full bg-gradient-to-r from-[#a855f7] to-[#e9d5ff] shadow-[0_0_12px_rgba(168,85,247,0.55)]"
+                          style={{ width: `${Math.max(0, Math.min(100, volume || 0))}%` }}
+                        />
+                        <div
+                          className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-5 h-5 rounded-full bg-white shadow-[0_2px_10px_rgba(0,0,0,0.45)] pointer-events-none"
+                          style={{ left: `${Math.max(0, Math.min(100, volume || 0))}%` }}
+                        />
+                      </div>
+                      <span className="text-sm font-semibold text-white/90 tabular-nums w-10 text-right">
                         {Math.round(volume || 0)}%
                       </span>
                     </div>
@@ -1138,16 +1168,15 @@ export const ImmersivePlayer = ({
            {/* Top Tabs (PISTAS / LETRA / COLA) - Left-aligned Liquid Glass Pill */}
            {/* a fixed 4.5rem above the list (which starts at 19vh), so the gap is the same on any screen height */}
            <div className="md:absolute md:top-[calc(19vh-4.5rem)] md:left-6 md:right-12 xl:left-4 xl:right-[8rem] w-full md:w-auto mb-6 md:mb-0 shrink-0 z-40 flex items-center justify-between gap-3 px-5 md:px-0">
-              <div className={`${coverGlass} relative rounded-full p-1.5 w-[min(290px,calc(100vw-6.5rem))] sm:w-[330px] md:w-auto md:flex-1 md:min-w-0 md:max-w-[385px] transition-all duration-300`}>
+              <div className={`${coverGlass} relative rounded-full p-1.5 w-[min(230px,calc(100vw-6.5rem))] sm:w-[250px] md:w-auto md:flex-1 md:min-w-0 md:max-w-[270px] transition-all duration-300`}>
                 <CoverGlassFill cover={coverSource} />
                 <LiquidTabs
                   className="z-10"
                   value={currentTab}
                   onChange={handleTabSelect}
                   tabs={[
-                    { id: 'pistas', label: (album as any)?.isSongRadio ? 'Similares' : 'Pistas', title: (album as any)?.isSongRadio ? 'Mostrar canciones similares' : 'Mostrar pistas del álbum', icon: <ListMusic className="w-3.5 h-3.5 mr-1.5 shrink-0" aria-hidden="true" /> },
-                    { id: 'letra', label: 'Letra', title: 'Mostrar letra sincronizada', icon: <Mic2 className="w-3.5 h-3.5 mr-1.5 shrink-0" aria-hidden="true" /> },
                     { id: 'cola', label: 'Cola', title: 'Mostrar cola de reproducción', icon: <ListOrdered className="w-3.5 h-3.5 mr-1.5 shrink-0" aria-hidden="true" /> },
+                    { id: 'letra', label: 'Letra', title: 'Mostrar letra sincronizada', icon: <Mic2 className="w-3.5 h-3.5 mr-1.5 shrink-0" aria-hidden="true" /> },
                   ]}
                 />
               </div>
