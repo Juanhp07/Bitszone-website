@@ -530,12 +530,14 @@ export const MainApp = ({
   const crossfadeOutRef = useRef(false);
   const handlePrevRef = useRef<(() => void) | null>(null);
   const handleNextRef = useRef<(() => void) | null>(null);
+  const isPlayerExpandedRef = useRef(isPlayerExpanded);
 
   useEffect(() => {
     togglePlayRef.current = togglePlay;
     fadeRef.current = fadeAudioVolume;
     handlePrevRef.current = handlePrevTrack;
     handleNextRef.current = handleNextTrack;
+    isPlayerExpandedRef.current = isPlayerExpanded;
   });
 
   useEffect(() => {
@@ -595,7 +597,7 @@ export const MainApp = ({
         setVolume(v => Math.max(0, v - 5));
         return;
       }
-      if (e.code === sc.toggleLyrics) {
+      if (!isPlayerExpandedRef.current && e.code === sc.toggleLyrics) {
         e.preventDefault();
         setIsLyricsOpen(prev => !prev);
         return;
@@ -603,7 +605,7 @@ export const MainApp = ({
       if (e.code === sc.toggleExpand) {
         e.preventDefault();
         setIsPlayerExpanded(prev => {
-          if (!prev) setImmersiveTab("pistas");
+          if (!prev) setImmersiveTab("cola");
           return !prev;
         });
         return;
@@ -628,7 +630,7 @@ export const MainApp = ({
         toggleMute();
         return;
       }
-      if (e.code === sc.openConfig) {
+      if (!isPlayerExpandedRef.current && e.code === sc.openConfig) {
         e.preventDefault();
         setSettingsInitialTab('shortcuts');
         setIsConfigOpen(prev => !prev);

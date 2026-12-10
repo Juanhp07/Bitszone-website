@@ -672,6 +672,36 @@ export const ImmersivePlayer = ({
   }, [isExpanded, onClose, rowMenu, isCavaSettingsOpen, sheetOpen]);
 
   useEffect(() => {
+    if (!isExpanded) return;
+    const handleSectionKeys = (e: KeyboardEvent) => {
+      if (
+        (e.target instanceof HTMLInputElement && e.target.type !== 'range') ||
+        e.target instanceof HTMLTextAreaElement ||
+        (e.target as HTMLElement)?.isContentEditable ||
+        e.ctrlKey ||
+        e.metaKey ||
+        e.altKey ||
+        rowMenu ||
+        isCavaSettingsOpen
+      ) {
+        return;
+      }
+      if (e.code === 'KeyC') {
+        e.preventDefault();
+        handleTabSelect('cola');
+      } else if (e.code === 'KeyL') {
+        e.preventDefault();
+        handleTabSelect('letra');
+      } else if (e.code === 'KeyI' && !isYoutubeTrack) {
+        e.preventDefault();
+        handleTabSelect(currentTab === 'inmersion' ? 'cola' : 'inmersion');
+      }
+    };
+    window.addEventListener('keydown', handleSectionKeys);
+    return () => window.removeEventListener('keydown', handleSectionKeys);
+  }, [isExpanded, rowMenu, isCavaSettingsOpen, isYoutubeTrack, currentTab, handleTabSelect]);
+
+  useEffect(() => {
     if (!isExpanded) {
       setRowMenu(null);
       setIsCavaSettingsOpen(false);
@@ -764,18 +794,21 @@ export const ImmersivePlayer = ({
         <div className="fixed inset-0 z-0 pointer-events-none overflow-hidden">
           <style>{`
             @keyframes bzAmbientDriftA {
-              0%   { transform: translate3d(-10%, -8%, 0) scale(1.15) rotate(0deg); }
-              33%  { transform: translate3d(12%, 7%, 0) scale(1.62) rotate(14deg); }
-              66%  { transform: translate3d(-7%, 11%, 0) scale(1.38) rotate(-10deg); }
-              100% { transform: translate3d(-10%, -8%, 0) scale(1.15) rotate(0deg); }
+              0%   { transform: translate3d(-10%, -7%, 0) scale(1.14) rotate(0deg); }
+              25%  { transform: translate3d(8%, -10%, 0) scale(1.52) rotate(10deg); }
+              50%  { transform: translate3d(12%, 8%, 0) scale(1.66) rotate(16deg); }
+              75%  { transform: translate3d(-6%, 11%, 0) scale(1.34) rotate(-8deg); }
+              100% { transform: translate3d(-10%, -7%, 0) scale(1.14) rotate(0deg); }
             }
             @keyframes bzAmbientDriftB {
-              0%   { transform: translate3d(11%, 9%, 0) scale(1.2) rotate(0deg); }
-              50%  { transform: translate3d(-12%, -10%, 0) scale(1.72) rotate(-16deg); }
-              100% { transform: translate3d(11%, 9%, 0) scale(1.2) rotate(0deg); }
+              0%   { transform: translate3d(11%, 8%, 0) scale(1.18) rotate(0deg); }
+              25%  { transform: translate3d(-8%, 10%, 0) scale(1.48) rotate(-12deg); }
+              50%  { transform: translate3d(-12%, -9%, 0) scale(1.74) rotate(-18deg); }
+              75%  { transform: translate3d(7%, -10%, 0) scale(1.36) rotate(8deg); }
+              100% { transform: translate3d(11%, 8%, 0) scale(1.18) rotate(0deg); }
             }
-            .bz-ambient-layer-a { animation: bzAmbientDriftA 14s ease-in-out infinite; will-change: transform; }
-            .bz-ambient-layer-b { animation: bzAmbientDriftB 18s ease-in-out infinite; will-change: transform; }
+            .bz-ambient-layer-a { animation: bzAmbientDriftA 9.5s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite; will-change: transform; }
+            .bz-ambient-layer-b { animation: bzAmbientDriftB 12.5s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite; will-change: transform; }
             @media (prefers-reduced-motion: reduce) {
               .bz-ambient-layer-a, .bz-ambient-layer-b { animation: none !important; }
             }

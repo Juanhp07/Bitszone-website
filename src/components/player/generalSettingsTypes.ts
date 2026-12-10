@@ -69,7 +69,7 @@ export const DEFAULT_SHORTCUTS: CustomShortcuts = {
   toggleShuffle: 'KeyA',
   toggleFavorite: 'KeyS',
   toggleMute: 'KeyM',
-  openConfig: 'KeyC',
+  openConfig: 'Comma',
 };
 
 export const DEFAULT_GENERAL_SETTINGS: GeneralSettings = {
@@ -110,7 +110,7 @@ export const SHORTCUT_DEFINITIONS: Array<{
   { id: 'toggleShuffle', label: 'Modo aleatorio', description: 'Mezcla aleatoriamente el orden de las canciones', defaultKey: 'KeyA' },
   { id: 'toggleFavorite', label: 'Favoritos', description: 'Agrega o quita la canción actual de favoritos', defaultKey: 'KeyS' },
   { id: 'toggleMute', label: 'Silenciar / Reactivar', description: 'Silencia instantáneamente el reproductor', defaultKey: 'KeyM' },
-  { id: 'openConfig', label: 'Configuración', description: 'Abre o cierra este panel de configuración', defaultKey: 'KeyC' },
+  { id: 'openConfig', label: 'Configuración', description: 'Abre o cierra este panel de configuración', defaultKey: 'Comma' },
 ];
 
 export function formatKeyName(code: string): string {
@@ -148,13 +148,17 @@ export function loadGeneralSettings(): GeneralSettings {
     const raw = localStorage.getItem(SETTINGS_STORAGE_KEY);
     if (!raw) return DEFAULT_GENERAL_SETTINGS;
     const parsed = JSON.parse(raw);
+    const mergedShortcuts = {
+      ...DEFAULT_SHORTCUTS,
+      ...(parsed.shortcuts || {}),
+    };
+    if (mergedShortcuts.openConfig === 'KeyC') {
+      mergedShortcuts.openConfig = 'Comma';
+    }
     return {
       ...DEFAULT_GENERAL_SETTINGS,
       ...parsed,
-      shortcuts: {
-        ...DEFAULT_SHORTCUTS,
-        ...(parsed.shortcuts || {}),
-      },
+      shortcuts: mergedShortcuts,
     };
   } catch (err) {
     console.error('Error cargando configuración:', err);
