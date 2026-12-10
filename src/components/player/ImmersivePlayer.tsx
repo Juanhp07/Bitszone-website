@@ -14,7 +14,7 @@ import { usePlaylists, withAlbumInfo } from './PlaylistsContext';
 import { ListScrollbar } from '../ui/ListScrollbar';
 import { WavyProgress } from './MiniPlayer';
 import { useDownloads } from './DownloadsContext';
-import { motion, AnimatePresence, Reorder, useDragControls, type DragControls } from 'framer-motion';
+import { motion, AnimatePresence, Reorder, useDragControls, useMotionValue, useSpring, useTransform, useMotionTemplate, useIsPresent, type DragControls } from 'framer-motion';
 import { useRubberBand } from '../ui/useRubberBand';
 import { useIsMobile } from './useIsMobile';
 import { CavaVisualizer } from './CavaVisualizer';
@@ -177,6 +177,216 @@ const AnimatedSongTitle = ({
         ))}
       </div>
       </MarqueeTitle>
+    </div>
+  );
+};
+
+type CoverFlipDelta = { dx: number; dy: number; scale: number; size: number; closeBtnTop: number };
+
+const coverFocusVariants = {
+  initial: (d: CoverFlipDelta) => ({
+    x: d.dx,
+    y: d.dy,
+    scale: d.scale,
+  }),
+  animate: {
+    x: 0,
+    y: 0,
+    scale: 1,
+    transition: { type: 'spring' as const, stiffness: 195, damping: 26, mass: 0.92 },
+  },
+  exit: (d: CoverFlipDelta) => ({
+    x: d.dx,
+    y: d.dy,
+    scale: d.scale,
+    transition: { type: 'spring' as const, stiffness: 235, damping: 29, mass: 0.88 },
+  }),
+};
+
+const FocusedCover3D = ({
+  coverSource,
+  albumTitle,
+  dominantColor,
+  delta,
+  onClose,
+}: {
+  coverSource: string;
+  albumTitle: string;
+  dominantColor: string;
+  delta: CoverFlipDelta;
+  onClose: () => void;
+}) => {
+  const stageRef = useRef<HTMLDivElement>(null);
+  const isPresent = useIsPresent();
+
+  const rawX = useMotionValue(0);
+  const rawY = useMotionValue(0);
+  const rawHover = useMotionValue(0);
+
+  const sx = useSpring(rawX, { stiffness: 170, damping: 19, mass: 0.55 });
+  const sy = useSpring(rawY, { stiffness: 170, damping: 19, mass: 0.55 });
+  const sHover = useSpring(rawHover, { stiffness: 200, damping: 22, mass: 0.6 });
+
+  useEffect(() => {
+    if (!isPresent) {
+      rawX.set(0);
+      rawY.set(0);
+      rawHover.set(0);
+    }
+  }, [isPresent, rawX, rawY, rawHover]);
+
+  // Whichever corner or edge is hovered presses gently into 3D depth while the opposite corner rises toward the camera
+  const rotateX = useTransform(sy, [-0.55, 0.55], [24, -24]);
+  const rotateY = useTransform(sx, [-0.55, 0.55], [-24, 24]);
+  const cardScale = useTransform(sHover, [0, 1], [1, 1.05]);
+
+  // Counter-moving 3D cast shadow + album color bloom
+  const shadowX = useTransform(sx, [-0.55, 0.55], [44, -44]);
+  const shadowY = useTransform(sy, [-0.55, 0.55], [52, -16]);
+  const shadowScale = useTransform(sHover, [0, 1], [0.94, 1.05]);
+
+  // Subtle inner artwork parallax
+  const imgX = useTransform(sx, [-0.55, 0.55], [-6, 6]);
+  const imgY = useTransform(sy, [-0.55, 0.55], [-6, 6]);
+
+  // Dynamic studio specular light glare across the glossy sleeve
+  const glareX = useTransform(sx, [-0.55, 0.55], [8, 92]);
+  const glareY = useTransform(sy, [-0.55, 0.55], [8, 92]);
+  const glareBg = useMotionTemplate`radial-gradient(circle at ${glareX}% ${glareY}%, rgba(255,255,255,0.44) 0%, rgba(255,255,255,0.14) 26%, rgba(255,255,255,0.03) 52%, transparent 74%)`;
+  const glareOpacity = useTransform(sHover, [0, 1], [0, 1]);
+  const rimOpacity = useTransform(sHover, [0, 1], [0.18, 0.7]);
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!isPresent) return;
+    const rect = stageRef.current?.getBoundingClientRect();
+    if (!rect || !rect.width) return;
+    const nx = Math.max(-0.55, Math.min(0.55, (e.clientX - rect.left) / rect.width - 0.5));
+    const ny = Math.max(-0.55, Math.min(0.55, (e.clientY - rect.top) / rect.height - 0.5));
+    rawX.set(nx);
+    rawY.set(ny);
+    rawHover.set(1);
+  };
+
+  const handlePointerLeave = () => {
+    rawX.set(0);
+    rawY.set(0);
+    rawHover.set(0);
+  };
+
+  return (
+    <div className="fixed inset-0 z-[55] pointer-events-auto select-none">
+      {/* FLIP carrier glides seamlessly between left cover slot and viewport center */}
+      <motion.div
+        custom={delta}
+        variants={coverFocusVariants}
+        initial="initial"
+        animate="animate"
+        exit="exit"
+        style={{
+          position: 'fixed',
+          left: '50%',
+          top: '46.5%',
+          width: delta.size,
+          height: delta.size,
+          marginLeft: -delta.size / 2,
+          marginTop: -delta.size / 2,
+        }}
+      >
+        {/* Stationary perspective reference box (prevents 3D edge bounding-box oscillation) */}
+        <div
+          ref={stageRef}
+          className="relative w-full h-full"
+          style={{ perspective: 920 }}
+        >
+          {/* Generous hover/touch pad around all 4 corners for effortless corner tilt */}
+          <div
+            onPointerMove={handlePointerMove}
+            onPointerEnter={handlePointerMove}
+            onPointerLeave={handlePointerLeave}
+            className="absolute -inset-8 z-30 cursor-default touch-none"
+          />
+
+          {/* Dynamic 3D floating cast shadow & album color aura */}
+          <motion.div
+            aria-hidden="true"
+            style={{ x: shadowX, y: shadowY, scale: shadowScale }}
+            className="absolute inset-4 rounded-[28px] pointer-events-none z-0"
+          >
+            <div
+              className="absolute inset-0 rounded-[28px] blur-3xl opacity-80"
+              style={{ background: dominantColor }}
+            />
+            <div className="absolute inset-2 rounded-[28px] bg-black/70 blur-2xl" />
+          </motion.div>
+
+          {/* 3D Tilting Physical Album Sleeve */}
+          <motion.div
+            style={{
+              rotateX,
+              rotateY,
+              scale: cardScale,
+              transformStyle: 'preserve-3d',
+            }}
+            className="relative z-10 w-full h-full will-change-transform"
+          >
+            {/* Physical 3D sleeve thickness layers visible when tilting corners */}
+            <div
+              aria-hidden="true"
+              style={{ transform: 'translateZ(-10px)' }}
+              className="absolute inset-[1px] rounded-[26px] bg-[#101014] border border-white/15 shadow-[0_30px_70px_rgba(0,0,0,0.65)] pointer-events-none"
+            />
+            <div
+              aria-hidden="true"
+              style={{ transform: 'translateZ(-5px)' }}
+              className="absolute inset-[0.5px] rounded-[26px] bg-[#1c1c22] border border-white/20 pointer-events-none"
+            />
+
+            {/* Front Artwork Face */}
+            <div
+              style={{ transform: 'translateZ(0px)' }}
+              className="relative w-full h-full rounded-[26px] overflow-hidden border border-white/25 bg-black/40 shadow-[0_25px_65px_rgba(0,0,0,0.5)]"
+            >
+              <motion.img
+                src={coverSource}
+                alt={albumTitle}
+                draggable={false}
+                style={{ x: imgX, y: imgY, scale: 1.04 }}
+                className="w-full h-full object-cover select-none pointer-events-none will-change-transform"
+              />
+              {/* Base glossy bevel */}
+              <div className="absolute inset-0 bg-[linear-gradient(115deg,rgba(255,255,255,0.28)_0%,rgba(255,255,255,0.07)_22%,transparent_42%,transparent_72%,rgba(255,255,255,0.10)_100%)] pointer-events-none" />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/20 via-transparent to-transparent pointer-events-none" />
+              {/* Dynamic pointer-reactive specular glare */}
+              <motion.div
+                aria-hidden="true"
+                style={{ background: glareBg, opacity: glareOpacity }}
+                className="absolute inset-0 mix-blend-screen pointer-events-none"
+              />
+              <div className="absolute inset-0 rounded-[inherit] shadow-[inset_0_1px_1px_rgba(255,255,255,0.45),inset_0_0_0_1px_rgba(255,255,255,0.08)] pointer-events-none" />
+            </div>
+
+            {/* Subtle elevated 3D specular rim floating in front of the cover */}
+            <motion.div
+              aria-hidden="true"
+              style={{ transform: 'translateZ(14px)', opacity: rimOpacity }}
+              className="absolute inset-0 rounded-[26px] border border-white/25 pointer-events-none"
+            />
+          </motion.div>
+        </div>
+      </motion.div>
+
+      {/* Pure text-only "Cerrar" button */}
+      <motion.button
+        type="button"
+        onClick={onClose}
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0, transition: { delay: 0.14, duration: 0.4, ease: [0.22, 1, 0.36, 1] } }}
+        exit={{ opacity: 0, y: 6, transition: { duration: 0.2, ease: 'easeIn' } }}
+        style={{ top: delta.closeBtnTop }}
+        className="fixed left-1/2 -translate-x-1/2 z-[60] px-4 py-2 bg-transparent border-0 text-[15px] md:text-base font-medium tracking-[0.04em] text-white/75 hover:text-white active:scale-95 transition-[color,transform] duration-200 cursor-pointer select-none drop-shadow-[0_2px_12px_rgba(0,0,0,0.65)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 rounded-lg"
+      >
+        Cerrar
+      </motion.button>
     </div>
   );
 };
@@ -640,6 +850,53 @@ export const ImmersivePlayer = ({
     );
   }, [isExpanded]);
 
+  const [isCoverFocused, setIsCoverFocused] = useState(false);
+  const [coverStageMounted, setCoverStageMounted] = useState(false);
+  const [coverFlipDelta, setCoverFlipDelta] = useState<CoverFlipDelta>({ dx: 0, dy: 0, scale: 0.85, size: 520, closeBtnTop: 680 });
+
+  const computeCoverDelta = (): CoverFlipDelta => {
+    const vw = typeof window !== 'undefined' ? window.innerWidth : 1280;
+    const vh = typeof window !== 'undefined' ? window.innerHeight : 800;
+    const size = Math.round(Math.min(vw * 0.8, vh * 0.64, 580));
+    const targetCx = vw / 2;
+    const targetCy = vh * 0.465;
+    const closeBtnTop = Math.min(vh - 52, Math.round(targetCy + size / 2 + 34));
+    const el = coverRef.current;
+    if (!el) return { dx: 0, dy: 0, scale: 0.85, size, closeBtnTop };
+    const r = el.getBoundingClientRect();
+    if (!r.width) return { dx: 0, dy: 0, scale: 0.85, size, closeBtnTop };
+    return {
+      dx: (r.left + r.width / 2) - targetCx,
+      dy: (r.top + r.height / 2) - targetCy,
+      scale: r.width / size,
+      size,
+      closeBtnTop,
+    };
+  };
+
+  const openCoverFocus = () => {
+    if (isCoverFocused) return;
+    setVolPopoverOpen(false);
+    setRowMenu(null);
+    setSheetOpen(false);
+    setCoverFlipDelta(computeCoverDelta());
+    setCoverStageMounted(true);
+    setIsCoverFocused(true);
+  };
+
+  const closeCoverFocus = () => {
+    if (!isCoverFocused) return;
+    setCoverFlipDelta(computeCoverDelta());
+    setIsCoverFocused(false);
+  };
+
+  useEffect(() => {
+    if (!isCoverFocused) return;
+    const onResize = () => setCoverFlipDelta(computeCoverDelta());
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, [isCoverFocused]);
+
   useEffect(() => {
     const handleEsc = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && isExpanded) {
@@ -657,6 +914,13 @@ export const ImmersivePlayer = ({
           setIsCavaSettingsOpen(false);
           return;
         }
+        if (isCoverFocused) {
+          e.preventDefault();
+          e.stopPropagation();
+          e.stopImmediatePropagation();
+          closeCoverFocus();
+          return;
+        }
         if (sheetOpen) {
           e.preventDefault();
           e.stopPropagation();
@@ -669,7 +933,7 @@ export const ImmersivePlayer = ({
     };
     window.addEventListener('keydown', handleEsc);
     return () => window.removeEventListener('keydown', handleEsc);
-  }, [isExpanded, onClose, rowMenu, isCavaSettingsOpen, sheetOpen]);
+  }, [isExpanded, onClose, rowMenu, isCavaSettingsOpen, isCoverFocused, sheetOpen]);
 
   useEffect(() => {
     if (!isExpanded) return;
@@ -682,7 +946,8 @@ export const ImmersivePlayer = ({
         e.metaKey ||
         e.altKey ||
         rowMenu ||
-        isCavaSettingsOpen
+        isCavaSettingsOpen ||
+        isCoverFocused
       ) {
         return;
       }
@@ -699,13 +964,15 @@ export const ImmersivePlayer = ({
     };
     window.addEventListener('keydown', handleSectionKeys);
     return () => window.removeEventListener('keydown', handleSectionKeys);
-  }, [isExpanded, rowMenu, isCavaSettingsOpen, isYoutubeTrack, currentTab, handleTabSelect]);
+  }, [isExpanded, rowMenu, isCavaSettingsOpen, isCoverFocused, isYoutubeTrack, currentTab, handleTabSelect]);
 
   useEffect(() => {
     if (!isExpanded) {
       setRowMenu(null);
       setIsCavaSettingsOpen(false);
       setSheetOpen(false);
+      setIsCoverFocused(false);
+      setCoverStageMounted(false);
     }
   }, [isExpanded]);
 
@@ -840,7 +1107,7 @@ export const ImmersivePlayer = ({
         {/* Botón Minimizar estilo circular Liquid Glass con expansión suave a texto en hover y auto-ocultado tras 3s */}
         <div
           className={`absolute top-3 md:top-4 xl:top-5 left-3 md:left-4 xl:left-5 z-50 transition-opacity duration-500 ${
-            controlsIdle ? 'opacity-0 pointer-events-none' : 'opacity-100 pointer-events-auto'
+            (controlsIdle || isCoverFocused) ? 'opacity-0 pointer-events-none' : 'opacity-100 pointer-events-auto'
           }`}
         >
           <button
@@ -862,7 +1129,7 @@ export const ImmersivePlayer = ({
         {/* Botón Inmersión y Ajustes en la parte superior derecha */}
         <div
           className={`absolute top-3 md:top-8 xl:top-10 right-3 md:right-8 xl:right-10 z-50 flex items-center gap-2 md:gap-2.5 transition-opacity duration-500 ${
-            controlsIdle ? 'opacity-0 pointer-events-none' : 'opacity-100 pointer-events-auto'
+            (controlsIdle || isCoverFocused) ? 'opacity-0 pointer-events-none' : 'opacity-100 pointer-events-auto'
           }`}
         >
           {currentTab === 'inmersion' && !isYoutubeTrack && (
@@ -892,7 +1159,12 @@ export const ImmersivePlayer = ({
               {/* Cover + vinyl + reactions dock: the album page's left column, carried into the player */}
               <div className="relative md:mr-[min(11vw,190px)]">
                 {/* Vinyl peeking out (desktop), spinning only while playing */}
-                <div aria-hidden="true" className="hidden md:block absolute top-[5%] bottom-[5%] right-[5%] aspect-square translate-x-[48%]">
+                <div
+                  aria-hidden="true"
+                  className={`hidden md:block absolute top-[5%] bottom-[5%] right-[5%] aspect-square transition-[opacity,transform] duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] ${
+                    isCoverFocused ? 'opacity-0 translate-x-0 scale-90 pointer-events-none' : 'opacity-100 translate-x-[48%] scale-100'
+                  }`}
+                >
                   <div
                     className="relative w-full h-full rounded-full animate-[spin_6s_linear_infinite] shadow-[0_20px_50px_rgba(0,0,0,0.6)]"
                     style={{
@@ -907,9 +1179,31 @@ export const ImmersivePlayer = ({
                 </div>
 
                 {/* Shadow tinted with the album color */}
-                <div className="absolute inset-4 translate-y-8 rounded-[22px] blur-3xl opacity-70 pointer-events-none z-0" style={{ background: dominantColor }} aria-hidden="true" />
+                <div
+                  className={`absolute inset-4 translate-y-8 rounded-[22px] blur-3xl pointer-events-none z-0 transition-opacity duration-300 ${
+                    (coverStageMounted || isCoverFocused) ? 'opacity-0' : 'opacity-70'
+                  }`}
+                  style={{ background: dominantColor }}
+                  aria-hidden="true"
+                />
 
-                <div ref={coverRef} className="relative z-10 w-[min(calc(100vw-48px),46dvh)] h-[min(calc(100vw-48px),46dvh)] md:w-[clamp(140px,min(28vw,540px,calc(100dvh-440px)),540px)] md:h-[clamp(140px,min(28vw,540px,calc(100dvh-440px)),540px)] aspect-square rounded-2xl md:rounded-[22px] overflow-hidden border border-white/20 shadow-[0_30px_80px_rgba(0,0,0,0.55)] shrink-0">
+                <div
+                  ref={coverRef}
+                  role="button"
+                  tabIndex={0}
+                  onClick={openCoverFocus}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      openCoverFocus();
+                    }
+                  }}
+                  title="Ver portada en 3D"
+                  aria-label="Ver portada del álbum en 3D"
+                  className={`relative z-10 w-[min(calc(100vw-48px),46dvh)] h-[min(calc(100vw-48px),46dvh)] md:w-[clamp(140px,min(28vw,540px,calc(100dvh-440px)),540px)] md:h-[clamp(140px,min(28vw,540px,calc(100dvh-440px)),540px)] aspect-square rounded-2xl md:rounded-[22px] overflow-hidden border border-white/20 shadow-[0_30px_80px_rgba(0,0,0,0.55)] shrink-0 cursor-pointer hover:scale-[1.015] active:scale-[0.99] transition-transform duration-300 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400 ${
+                    coverStageMounted ? 'opacity-0 pointer-events-none' : 'opacity-100'
+                  }`}
+                >
                   <img
                     src={coverSource}
                     alt={album.title}
@@ -921,7 +1215,12 @@ export const ImmersivePlayer = ({
                 </div>
 
                 {/* Actions dock for the song (desktop), literally identical to AlbumView dock + volume control */}
-                <div ref={volDockRef} className="hidden md:block absolute -bottom-4 -right-2 z-20">
+                <div
+                  ref={volDockRef}
+                  className={`hidden md:block absolute -bottom-4 -right-2 z-20 transition-[opacity,transform] duration-400 ease-[cubic-bezier(0.32,0.72,0,1)] ${
+                    isCoverFocused ? 'opacity-0 scale-95 pointer-events-none' : 'opacity-100 scale-100'
+                  }`}
+                >
                   {volPopoverOpen && (
                     <div
                       onClick={(e) => e.stopPropagation()}
@@ -1044,7 +1343,11 @@ export const ImmersivePlayer = ({
               </div>
 
               {/* Title + meta, laid out like the album page */}
-              <div className="flex flex-col items-center text-center mt-5 md:mt-[clamp(24px,5.5dvh,76px)] mb-3 md:mb-[clamp(8px,2dvh,32px)] w-full md:w-[min(40vw,680px)] min-w-0 px-0 md:px-4">
+              <div
+                className={`flex flex-col items-center text-center mt-5 md:mt-[clamp(24px,5.5dvh,76px)] mb-3 md:mb-[clamp(8px,2dvh,32px)] w-full md:w-[min(40vw,680px)] min-w-0 px-0 md:px-4 transition-[opacity,transform] duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] ${
+                  isCoverFocused ? 'opacity-0 translate-y-3 pointer-events-none' : 'opacity-100 translate-y-0'
+                }`}
+              >
                 <h2 className="flex justify-center font-inter font-bold text-white text-[24px] md:text-4xl xl:text-5xl leading-normal tracking-tight max-w-full py-1.5 px-2">
                   <AnimatedSongTitle title={track.title} trackId={track.id} />
                 </h2>
@@ -1068,7 +1371,11 @@ export const ImmersivePlayer = ({
               </div>
 
               {/* Controls (Below Artist, More Compact) */}
-              <div className="max-md:order-last w-full md:w-auto flex items-center justify-between md:justify-center gap-3 md:gap-12 mt-5 md:mt-0 mb-0 md:mb-6">
+              <div
+                className={`max-md:order-last w-full md:w-auto flex items-center justify-between md:justify-center gap-3 md:gap-12 mt-5 md:mt-0 mb-0 md:mb-6 transition-[opacity,transform] duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] ${
+                  isCoverFocused ? 'opacity-0 translate-y-4 pointer-events-none' : 'opacity-100 translate-y-0'
+                }`}
+              >
                 <button
                   onClick={(e) => { e.stopPropagation(); onToggleShuffle?.(); }}
                   className={`w-12 h-12 md:w-14 md:h-14 flex items-center justify-center rounded-full transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400 cursor-pointer ${isShuffle ? "text-purple-500 drop-shadow-[0_0_8px_rgba(168,85,247,0.5)] bg-white/5" : "text-white/40 hover:text-white hover:bg-white/5"} pop-press`}
@@ -1149,7 +1456,11 @@ export const ImmersivePlayer = ({
               </div>
 
               {/* Squiggly Timeline Progress Bar (More Compact) */}
-              <div className="w-full md:w-[min(42vw,760px)] flex items-center gap-2.5 md:gap-4 font-bold text-white/50 tracking-wider tabular-nums text-xs md:text-base">
+              <div
+                className={`w-full md:w-[min(42vw,760px)] flex items-center gap-2.5 md:gap-4 font-bold text-white/50 tracking-wider tabular-nums text-xs md:text-base transition-[opacity,transform] duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] ${
+                  isCoverFocused ? 'opacity-0 translate-y-4 pointer-events-none' : 'opacity-100 translate-y-0'
+                }`}
+              >
                  <span className="text-right w-9 md:w-12">{formatTime((scrubProgress !== null ? scrubProgress : progress) * track.duration)}</span>
 
                  <div
@@ -1184,7 +1495,13 @@ export const ImmersivePlayer = ({
           ref={sheetRef}
           data-sheet
           style={isMobile ? { transform: sheetTransform(sheetOpen) } : undefined}
-          className={`${currentTab === 'inmersion' ? 'hidden' : 'flex'} group/list max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-40 max-md:h-[88dvh] max-md:rounded-t-[28px] max-md:border-t max-md:border-white/10 max-md:bg-black/45 max-md:backdrop-blur-3xl max-md:backdrop-saturate-150 max-md:shadow-[0_-20px_60px_rgba(0,0,0,0.5)] max-md:transition-transform max-md:duration-500 w-full md:w-[48%] md:h-full shrink-0 relative max-md:overflow-hidden md:overflow-visible flex-col md:pt-[calc(19vh+14px)] pb-0 md:pb-[3vh] md:transition-transform md:ease-[cubic-bezier(0.32,0.72,0,1)] ease-[cubic-bezier(0.32,0.72,0,1)] ${isExpanded ? 'md:translate-y-0 md:duration-700 md:delay-75' : 'md:translate-y-10 md:duration-300'}`}
+          className={`${currentTab === 'inmersion' ? 'hidden' : 'flex'} group/list max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-40 max-md:h-[88dvh] max-md:rounded-t-[28px] max-md:border-t max-md:border-white/10 max-md:bg-black/45 max-md:backdrop-blur-3xl max-md:backdrop-saturate-150 max-md:shadow-[0_-20px_60px_rgba(0,0,0,0.5)] max-md:transition-transform max-md:duration-500 w-full md:w-[48%] md:h-full shrink-0 relative max-md:overflow-hidden md:overflow-visible flex-col md:pt-[calc(19vh+14px)] pb-0 md:pb-[3vh] transition-[opacity,transform] md:ease-[cubic-bezier(0.32,0.72,0,1)] ease-[cubic-bezier(0.32,0.72,0,1)] ${
+            isCoverFocused
+              ? 'opacity-0 pointer-events-none md:translate-x-8 md:duration-500'
+              : isExpanded
+                ? 'opacity-100 md:translate-y-0 md:translate-x-0 md:duration-500'
+                : 'opacity-100 md:translate-y-10 md:duration-300'
+          }`}
         >
            {/* Phones: grab handle — tap or drag to open/close the sheet */}
            <div
@@ -1583,6 +1900,23 @@ export const ImmersivePlayer = ({
             </div>
           </div>
         )}
+
+        {/* 3D Interactive Focused Cover Stage */}
+        <AnimatePresence
+          custom={coverFlipDelta}
+          onExitComplete={() => setCoverStageMounted(false)}
+        >
+          {isCoverFocused && (
+            <FocusedCover3D
+              key="focused-cover-3d"
+              coverSource={coverSource}
+              albumTitle={album.title}
+              dominantColor={dominantColor}
+              delta={coverFlipDelta}
+              onClose={closeCoverFocus}
+            />
+          )}
+        </AnimatePresence>
 
         {/* CAVA Settings Modal */}
         <CavaSettingsModal
