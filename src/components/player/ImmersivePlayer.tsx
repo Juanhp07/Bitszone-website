@@ -181,24 +181,21 @@ const AnimatedSongTitle = ({
   );
 };
 
-type CoverFlipDelta = { dx: number; dy: number; scale: number; size: number; closeBtnTop: number };
+type CoverFlipDelta = { dx: number; dy: number; size: number; closeBtnTop: number };
 
 const coverFocusVariants = {
   initial: (d: CoverFlipDelta) => ({
     x: d.dx,
     y: d.dy,
-    scale: d.scale,
   }),
   animate: {
     x: 0,
     y: 0,
-    scale: 1,
     transition: { type: 'spring' as const, stiffness: 195, damping: 26, mass: 0.92 },
   },
   exit: (d: CoverFlipDelta) => ({
     x: d.dx,
     y: d.dy,
-    scale: d.scale,
     transition: { type: 'spring' as const, stiffness: 235, damping: 29, mass: 0.88 },
   }),
 };
@@ -235,26 +232,20 @@ const FocusedCover3D = ({
     }
   }, [isPresent, rawX, rawY, rawHover]);
 
-  // Whichever corner or edge is hovered presses gently into 3D depth while the opposite corner rises toward the camera
+  // Pure 3D perspective tilt without changing the cover's size
   const rotateX = useTransform(sy, [-0.55, 0.55], [24, -24]);
   const rotateY = useTransform(sx, [-0.55, 0.55], [-24, 24]);
-  const cardScale = useTransform(sHover, [0, 1], [1, 1.05]);
 
   // Counter-moving 3D cast shadow + album color bloom
-  const shadowX = useTransform(sx, [-0.55, 0.55], [44, -44]);
-  const shadowY = useTransform(sy, [-0.55, 0.55], [52, -16]);
-  const shadowScale = useTransform(sHover, [0, 1], [0.94, 1.05]);
-
-  // Subtle inner artwork parallax
-  const imgX = useTransform(sx, [-0.55, 0.55], [-6, 6]);
-  const imgY = useTransform(sy, [-0.55, 0.55], [-6, 6]);
+  const shadowX = useTransform(sx, [-0.55, 0.55], [40, -40]);
+  const shadowY = useTransform(sy, [-0.55, 0.55], [48, -16]);
 
   // Dynamic studio specular light glare across the glossy sleeve
   const glareX = useTransform(sx, [-0.55, 0.55], [8, 92]);
   const glareY = useTransform(sy, [-0.55, 0.55], [8, 92]);
   const glareBg = useMotionTemplate`radial-gradient(circle at ${glareX}% ${glareY}%, rgba(255,255,255,0.44) 0%, rgba(255,255,255,0.14) 26%, rgba(255,255,255,0.03) 52%, transparent 74%)`;
   const glareOpacity = useTransform(sHover, [0, 1], [0, 1]);
-  const rimOpacity = useTransform(sHover, [0, 1], [0.18, 0.7]);
+  const rimOpacity = useTransform(sHover, [0, 1], [0, 0.65]);
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!isPresent) return;
@@ -275,7 +266,7 @@ const FocusedCover3D = ({
 
   return (
     <div className="fixed inset-0 z-[55] pointer-events-auto select-none">
-      {/* FLIP carrier glides seamlessly between left cover slot and viewport center */}
+      {/* FLIP carrier glides seamlessly between left cover slot and viewport center at constant 1:1 size */}
       <motion.div
         custom={delta}
         variants={coverFocusVariants}
@@ -285,7 +276,7 @@ const FocusedCover3D = ({
         style={{
           position: 'fixed',
           left: '50%',
-          top: '46.5%',
+          top: '47%',
           width: delta.size,
           height: delta.size,
           marginLeft: -delta.size / 2,
@@ -309,67 +300,64 @@ const FocusedCover3D = ({
           {/* Dynamic 3D floating cast shadow & album color aura */}
           <motion.div
             aria-hidden="true"
-            style={{ x: shadowX, y: shadowY, scale: shadowScale }}
-            className="absolute inset-4 rounded-[28px] pointer-events-none z-0"
+            style={{ x: shadowX, y: shadowY }}
+            className="absolute inset-4 rounded-2xl md:rounded-[22px] pointer-events-none z-0"
           >
             <div
-              className="absolute inset-0 rounded-[28px] blur-3xl opacity-80"
+              className="absolute inset-0 rounded-2xl md:rounded-[22px] blur-3xl opacity-75"
               style={{ background: dominantColor }}
             />
-            <div className="absolute inset-2 rounded-[28px] bg-black/70 blur-2xl" />
+            <div className="absolute inset-2 rounded-2xl md:rounded-[22px] bg-black/65 blur-2xl" />
           </motion.div>
 
-          {/* 3D Tilting Physical Album Sleeve */}
+          {/* 3D Tilting Physical Album Sleeve (exact same dimensions & framing as coverRef) */}
           <motion.div
             style={{
               rotateX,
               rotateY,
-              scale: cardScale,
               transformStyle: 'preserve-3d',
             }}
             className="relative z-10 w-full h-full will-change-transform"
           >
-            {/* Physical 3D sleeve thickness layers visible when tilting corners */}
+            {/* Physical 3D sleeve thickness layers visible only when tilting corners */}
             <div
               aria-hidden="true"
               style={{ transform: 'translateZ(-10px)' }}
-              className="absolute inset-[1px] rounded-[26px] bg-[#101014] border border-white/15 shadow-[0_30px_70px_rgba(0,0,0,0.65)] pointer-events-none"
+              className="absolute inset-[1px] rounded-2xl md:rounded-[22px] bg-[#101014] border border-white/15 pointer-events-none"
             />
             <div
               aria-hidden="true"
               style={{ transform: 'translateZ(-5px)' }}
-              className="absolute inset-[0.5px] rounded-[26px] bg-[#1c1c22] border border-white/20 pointer-events-none"
+              className="absolute inset-[0.5px] rounded-2xl md:rounded-[22px] bg-[#1c1c22] border border-white/20 pointer-events-none"
             />
 
-            {/* Front Artwork Face */}
+            {/* Front Artwork Face — pixel-identical to coverRef at 0° tilt */}
             <div
               style={{ transform: 'translateZ(0px)' }}
-              className="relative w-full h-full rounded-[26px] overflow-hidden border border-white/25 bg-black/40 shadow-[0_25px_65px_rgba(0,0,0,0.5)]"
+              className="relative w-full h-full rounded-2xl md:rounded-[22px] overflow-hidden border border-white/20 shadow-[0_30px_80px_rgba(0,0,0,0.55)]"
             >
-              <motion.img
+              <img
                 src={coverSource}
                 alt={albumTitle}
                 draggable={false}
-                style={{ x: imgX, y: imgY, scale: 1.04 }}
-                className="w-full h-full object-cover select-none pointer-events-none will-change-transform"
+                className="w-full h-full object-cover select-none pointer-events-none"
               />
-              {/* Base glossy bevel */}
-              <div className="absolute inset-0 bg-[linear-gradient(115deg,rgba(255,255,255,0.28)_0%,rgba(255,255,255,0.07)_22%,transparent_42%,transparent_72%,rgba(255,255,255,0.10)_100%)] pointer-events-none" />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/20 via-transparent to-transparent pointer-events-none" />
+              <div className="absolute inset-0 bg-[linear-gradient(115deg,rgba(255,255,255,0.32)_0%,rgba(255,255,255,0.08)_22%,transparent_40%,transparent_70%,rgba(255,255,255,0.10)_100%)] pointer-events-none" />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/25 to-transparent pointer-events-none" />
               {/* Dynamic pointer-reactive specular glare */}
               <motion.div
                 aria-hidden="true"
                 style={{ background: glareBg, opacity: glareOpacity }}
                 className="absolute inset-0 mix-blend-screen pointer-events-none"
               />
-              <div className="absolute inset-0 rounded-[inherit] shadow-[inset_0_1px_1px_rgba(255,255,255,0.45),inset_0_0_0_1px_rgba(255,255,255,0.08)] pointer-events-none" />
+              <div className="absolute inset-0 rounded-[inherit] shadow-[inset_0_1px_0_rgba(255,255,255,0.35),inset_0_0_0_1px_rgba(255,255,255,0.06)] pointer-events-none" />
             </div>
 
-            {/* Subtle elevated 3D specular rim floating in front of the cover */}
+            {/* Subtle elevated 3D specular rim floating in front of the cover on hover */}
             <motion.div
               aria-hidden="true"
-              style={{ transform: 'translateZ(14px)', opacity: rimOpacity }}
-              className="absolute inset-0 rounded-[26px] border border-white/25 pointer-events-none"
+              style={{ transform: 'translateZ(12px)', opacity: rimOpacity }}
+              className="absolute inset-0 rounded-2xl md:rounded-[22px] border border-white/25 pointer-events-none"
             />
           </motion.div>
         </div>
@@ -852,23 +840,23 @@ export const ImmersivePlayer = ({
 
   const [isCoverFocused, setIsCoverFocused] = useState(false);
   const [coverStageMounted, setCoverStageMounted] = useState(false);
-  const [coverFlipDelta, setCoverFlipDelta] = useState<CoverFlipDelta>({ dx: 0, dy: 0, scale: 0.85, size: 520, closeBtnTop: 680 });
+  const [coverFlipDelta, setCoverFlipDelta] = useState<CoverFlipDelta>({ dx: 0, dy: 0, size: 380, closeBtnTop: 680 });
 
   const computeCoverDelta = (): CoverFlipDelta => {
     const vw = typeof window !== 'undefined' ? window.innerWidth : 1280;
     const vh = typeof window !== 'undefined' ? window.innerHeight : 800;
-    const size = Math.round(Math.min(vw * 0.8, vh * 0.64, 580));
     const targetCx = vw / 2;
-    const targetCy = vh * 0.465;
-    const closeBtnTop = Math.min(vh - 52, Math.round(targetCy + size / 2 + 34));
+    const targetCy = vh * 0.47;
     const el = coverRef.current;
-    if (!el) return { dx: 0, dy: 0, scale: 0.85, size, closeBtnTop };
+    if (!el) {
+      return { dx: 0, dy: 0, size: 380, closeBtnTop: Math.min(vh - 52, Math.round(targetCy + 190 + 34)) };
+    }
     const r = el.getBoundingClientRect();
-    if (!r.width) return { dx: 0, dy: 0, scale: 0.85, size, closeBtnTop };
+    const size = r.width || el.offsetWidth || 380;
+    const closeBtnTop = Math.min(vh - 52, Math.round(targetCy + size / 2 + 34));
     return {
       dx: (r.left + r.width / 2) - targetCx,
       dy: (r.top + r.height / 2) - targetCy,
-      scale: r.width / size,
       size,
       closeBtnTop,
     };
@@ -1200,7 +1188,7 @@ export const ImmersivePlayer = ({
                   }}
                   title="Ver portada en 3D"
                   aria-label="Ver portada del álbum en 3D"
-                  className={`relative z-10 w-[min(calc(100vw-48px),46dvh)] h-[min(calc(100vw-48px),46dvh)] md:w-[clamp(140px,min(28vw,540px,calc(100dvh-440px)),540px)] md:h-[clamp(140px,min(28vw,540px,calc(100dvh-440px)),540px)] aspect-square rounded-2xl md:rounded-[22px] overflow-hidden border border-white/20 shadow-[0_30px_80px_rgba(0,0,0,0.55)] shrink-0 cursor-pointer hover:scale-[1.015] active:scale-[0.99] transition-transform duration-300 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400 ${
+                  className={`relative z-10 w-[min(calc(100vw-48px),46dvh)] h-[min(calc(100vw-48px),46dvh)] md:w-[clamp(140px,min(28vw,540px,calc(100dvh-440px)),540px)] md:h-[clamp(140px,min(28vw,540px,calc(100dvh-440px)),540px)] aspect-square rounded-2xl md:rounded-[22px] overflow-hidden border border-white/20 shadow-[0_30px_80px_rgba(0,0,0,0.55)] shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400 ${
                     coverStageMounted ? 'opacity-0 pointer-events-none' : 'opacity-100'
                   }`}
                 >
