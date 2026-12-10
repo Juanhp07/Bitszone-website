@@ -10,14 +10,15 @@ import type { Album, Track } from './types';
 // while playing and eases into a straight line when paused.
 // Unifies played curves and unplayed straight track in the exact same SVG to guarantee
 // a single continuous line without gaps, divisions, or overlapping artifacts.
-export const WavyProgress = ({ progress, isPlaying }: { progress: number; isPlaying: boolean }) => {
+export const WavyProgress = ({ progress, isPlaying, thick = false }: { progress: number; isPlaying: boolean; thick?: boolean }) => {
   const playedPathRef = useRef<SVGPathElement>(null);
   const unplayedPathRef = useRef<SVGPathElement>(null);
   const circleRef = useRef<SVGCircleElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
-  const state = useRef({ phase: 0, amp: isPlaying ? 1 : 0, hoverAmp: 0, grab: 0, held: false, progress, isPlaying });
+  const state = useRef({ phase: 0, amp: isPlaying ? 1 : 0, hoverAmp: 0, grab: 0, held: false, progress, isPlaying, thick });
   state.current.progress = progress;
   state.current.isPlaying = isPlaying;
+  state.current.thick = thick;
 
   useEffect(() => {
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -78,9 +79,10 @@ export const WavyProgress = ({ progress, isPlaying }: { progress: number; isPlay
 
       // 3. Handle dot centered at the exact joint (width, MID)
       if (circleRef.current) {
+        const baseR = st.thick ? 8 : 6;
         circleRef.current.setAttribute('cx', width.toFixed(1));
         circleRef.current.setAttribute('cy', MID.toString());
-        circleRef.current.setAttribute('r', (6 + 3.5 * st.grab).toFixed(2));
+        circleRef.current.setAttribute('r', (baseR + (st.thick ? 4 : 3.5) * st.grab).toFixed(2));
       }
 
       raf = requestAnimationFrame(draw);
@@ -94,6 +96,10 @@ export const WavyProgress = ({ progress, isPlaying }: { progress: number; isPlay
     };
   }, []);
 
+  const strokeClasses = thick
+    ? 'stroke-[7.5px] md:stroke-[8.5px] group-hover:stroke-[9.5px] md:group-hover:stroke-[10.5px]'
+    : 'stroke-[5px] md:stroke-[5.5px] group-hover:stroke-[6.5px] md:group-hover:stroke-[7px]';
+
   return (
     <svg ref={svgRef} className="absolute inset-0 w-full h-full pointer-events-none overflow-visible" aria-hidden="true">
       {/* Línea recta unplayed: comienza exactamente donde termina la onda */}
@@ -101,7 +107,7 @@ export const WavyProgress = ({ progress, isPlaying }: { progress: number; isPlay
         ref={unplayedPathRef}
         fill="none"
         stroke="rgba(255, 255, 255, 0.28)"
-        className="transition-[stroke-width,stroke] duration-200 stroke-[5px] md:stroke-[5.5px] group-hover:stroke-[6.5px] md:group-hover:stroke-[7px] group-hover:stroke-white/45"
+        className={`transition-[stroke-width,stroke] duration-200 ${strokeClasses} group-hover:stroke-white/45`}
         strokeLinecap="round"
       />
       {/* Ondas reproducidas: blanco puro brillante con resplandor */}
@@ -109,16 +115,16 @@ export const WavyProgress = ({ progress, isPlaying }: { progress: number; isPlay
         ref={playedPathRef}
         fill="none"
         stroke="white"
-        className="transition-[stroke-width] duration-200 stroke-[5px] md:stroke-[5.5px] group-hover:stroke-[6.5px] md:group-hover:stroke-[7px] drop-shadow-[0_0_8px_rgba(255,255,255,0.7)] group-hover:drop-shadow-[0_0_14px_rgba(255,255,255,0.95)]"
+        className={`transition-[stroke-width] duration-200 ${strokeClasses} drop-shadow-[0_0_8px_rgba(255,255,255,0.7)] group-hover:drop-shadow-[0_0_14px_rgba(255,255,255,0.95)]`}
         strokeLinecap="round"
         strokeLinejoin="round"
       />
       {/* Círculo indicador perfectamente unido al punto de transición */}
       <circle
         ref={circleRef}
-        r="6"
+        r={thick ? '8' : '6'}
         fill="white"
-        className="transition-[r] duration-150 group-hover:r-[8] drop-shadow-[0_0_10px_rgba(255,255,255,0.95)]"
+        className={`transition-[r] duration-150 ${thick ? 'group-hover:r-[10]' : 'group-hover:r-[8]'} drop-shadow-[0_0_10px_rgba(255,255,255,0.95)]`}
       />
     </svg>
   );

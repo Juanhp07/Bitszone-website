@@ -1166,7 +1166,7 @@ export const ImmersivePlayer = ({
                    onPointerCancel={handleTimelinePointerUp}
                  >
                     {/* Unified seekbar line: wavy played curves, straight unplayed track and handle dot in one seamless SVG */}
-                    <WavyProgress progress={scrubProgress !== null ? scrubProgress : progress} isPlaying={isPlaying} />
+                    <WavyProgress progress={scrubProgress !== null ? scrubProgress : progress} isPlaying={isPlaying} thick />
                  </div>
 
                  <span className="w-9 md:w-12">{formatTime(track.duration)}</span>
