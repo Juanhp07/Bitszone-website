@@ -14,7 +14,7 @@ import { usePlaylists, withAlbumInfo } from './PlaylistsContext';
 import { ListScrollbar } from '../ui/ListScrollbar';
 import { WavyProgress } from './MiniPlayer';
 import { useDownloads } from './DownloadsContext';
-import { motion, AnimatePresence, Reorder, useDragControls, useMotionValue, useSpring, useTransform, useMotionTemplate, useIsPresent, type DragControls } from 'framer-motion';
+import { motion, AnimatePresence, Reorder, animate, useDragControls, useMotionValue, useSpring, useTransform, useMotionTemplate, useIsPresent, type DragControls } from 'framer-motion';
 import { useRubberBand } from '../ui/useRubberBand';
 import { useIsMobile } from './useIsMobile';
 import { CavaVisualizer } from './CavaVisualizer';
@@ -181,23 +181,30 @@ const AnimatedSongTitle = ({
   );
 };
 
-type CoverFlipDelta = { dx: number; dy: number; size: number; closeBtnTop: number };
+type CoverFlipDelta = {
+  originLeft: number;
+  originTop: number;
+  tx: number;
+  ty: number;
+  size: number;
+  closeBtnTop: number;
+};
 
 const coverFocusVariants = {
-  initial: (d: CoverFlipDelta) => ({
-    x: d.dx,
-    y: d.dy,
-  }),
-  animate: {
+  initial: {
     x: 0,
     y: 0,
-    transition: { type: 'spring' as const, stiffness: 195, damping: 26, mass: 0.92 },
   },
-  exit: (d: CoverFlipDelta) => ({
-    x: d.dx,
-    y: d.dy,
-    transition: { type: 'spring' as const, stiffness: 235, damping: 29, mass: 0.88 },
+  animate: (d: CoverFlipDelta) => ({
+    x: d.tx,
+    y: d.ty,
+    transition: { duration: 0.58, ease: [0.32, 0.72, 0, 1] as const },
   }),
+  exit: {
+    x: 0,
+    y: 0,
+    transition: { duration: 0.56, ease: [0.32, 0.72, 0, 1] as const },
+  },
 };
 
 const FocusedCover3D = ({
@@ -229,16 +236,21 @@ const FocusedCover3D = ({
       rawX.set(0);
       rawY.set(0);
       rawHover.set(0);
+      // Deterministically settle springs to exact 0 well before the 0.56s glide-back completes
+      const c1 = animate(sx, 0, { duration: 0.26, ease: [0.32, 0.72, 0, 1] });
+      const c2 = animate(sy, 0, { duration: 0.26, ease: [0.32, 0.72, 0, 1] });
+      const c3 = animate(sHover, 0, { duration: 0.24, ease: [0.32, 0.72, 0, 1] });
+      return () => { c1.stop(); c2.stop(); c3.stop(); };
     }
-  }, [isPresent, rawX, rawY, rawHover]);
+  }, [isPresent, rawX, rawY, rawHover, sx, sy, sHover]);
 
   // Pure 3D perspective tilt without changing the cover's size
   const rotateX = useTransform(sy, [-0.55, 0.55], [24, -24]);
   const rotateY = useTransform(sx, [-0.55, 0.55], [-24, 24]);
 
-  // Counter-moving 3D cast shadow + album color bloom
+  // Counter-moving 3D cast shadow — at sy=0 rests at exact +32px (translate-y-8), matching coverRef 1:1
   const shadowX = useTransform(sx, [-0.55, 0.55], [40, -40]);
-  const shadowY = useTransform(sy, [-0.55, 0.55], [48, -16]);
+  const shadowY = useTransform(sy, [-0.55, 0.55], [64, 0]);
 
   // Dynamic studio specular light glare across the glossy sleeve
   const glareX = useTransform(sx, [-0.55, 0.55], [8, 92]);
@@ -246,6 +258,7 @@ const FocusedCover3D = ({
   const glareBg = useMotionTemplate`radial-gradient(circle at ${glareX}% ${glareY}%, rgba(255,255,255,0.44) 0%, rgba(255,255,255,0.14) 26%, rgba(255,255,255,0.03) 52%, transparent 74%)`;
   const glareOpacity = useTransform(sHover, [0, 1], [0, 1]);
   const rimOpacity = useTransform(sHover, [0, 1], [0, 0.65]);
+  const depthOpacity = useTransform(sHover, [0, 1], [0, 1]);
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!isPresent) return;
@@ -266,7 +279,7 @@ const FocusedCover3D = ({
 
   return (
     <div className="fixed inset-0 z-[55] pointer-events-auto select-none">
-      {/* FLIP carrier glides seamlessly between left cover slot and viewport center at constant 1:1 size */}
+      {/* FLIP carrier anchored directly at coverRef's exact pixel rect; x=0,y=0 is pixel-identical to coverRef */}
       <motion.div
         custom={delta}
         variants={coverFocusVariants}
@@ -275,12 +288,10 @@ const FocusedCover3D = ({
         exit="exit"
         style={{
           position: 'fixed',
-          left: '50%',
-          top: '47%',
+          left: delta.originLeft,
+          top: delta.originTop,
           width: delta.size,
           height: delta.size,
-          marginLeft: -delta.size / 2,
-          marginTop: -delta.size / 2,
         }}
       >
         {/* Stationary perspective reference box (prevents 3D edge bounding-box oscillation) */}
@@ -289,25 +300,28 @@ const FocusedCover3D = ({
           className="relative w-full h-full"
           style={{ perspective: 920 }}
         >
-          {/* Generous hover/touch pad around all 4 corners for effortless corner tilt */}
+          {/* Tight corner hover/touch pad that does not overlap the Cerrar button below */}
           <div
             onPointerMove={handlePointerMove}
             onPointerEnter={handlePointerMove}
             onPointerLeave={handlePointerLeave}
-            className="absolute -inset-8 z-30 cursor-default touch-none"
+            className="absolute -inset-2 z-30 cursor-default touch-none"
           />
 
-          {/* Dynamic 3D floating cast shadow & album color aura */}
+          {/* Dynamic 3D floating cast shadow & album color aura — matches coverRef's opacity-70 translate-y-8 at rest */}
           <motion.div
             aria-hidden="true"
             style={{ x: shadowX, y: shadowY }}
             className="absolute inset-4 rounded-2xl md:rounded-[22px] pointer-events-none z-0"
           >
             <div
-              className="absolute inset-0 rounded-2xl md:rounded-[22px] blur-3xl opacity-75"
+              className="absolute inset-0 rounded-2xl md:rounded-[22px] blur-3xl opacity-70"
               style={{ background: dominantColor }}
             />
-            <div className="absolute inset-2 rounded-2xl md:rounded-[22px] bg-black/65 blur-2xl" />
+            <motion.div
+              style={{ opacity: depthOpacity }}
+              className="absolute inset-2 rounded-2xl md:rounded-[22px] bg-black/60 blur-2xl"
+            />
           </motion.div>
 
           {/* 3D Tilting Physical Album Sleeve (exact same dimensions & framing as coverRef) */}
@@ -319,15 +333,15 @@ const FocusedCover3D = ({
             }}
             className="relative z-10 w-full h-full will-change-transform"
           >
-            {/* Physical 3D sleeve thickness layers visible only when tilting corners */}
-            <div
+            {/* Physical 3D sleeve thickness layers active only while tilting */}
+            <motion.div
               aria-hidden="true"
-              style={{ transform: 'translateZ(-10px)' }}
+              style={{ transform: 'translateZ(-10px)', opacity: depthOpacity }}
               className="absolute inset-[1px] rounded-2xl md:rounded-[22px] bg-[#101014] border border-white/15 pointer-events-none"
             />
-            <div
+            <motion.div
               aria-hidden="true"
-              style={{ transform: 'translateZ(-5px)' }}
+              style={{ transform: 'translateZ(-5px)', opacity: depthOpacity }}
               className="absolute inset-[0.5px] rounded-2xl md:rounded-[22px] bg-[#1c1c22] border border-white/20 pointer-events-none"
             />
 
@@ -363,15 +377,15 @@ const FocusedCover3D = ({
         </div>
       </motion.div>
 
-      {/* Pure text-only "Cerrar" button */}
+      {/* Pure text-only "Cerrar" button — subtle low resting opacity, full opacity on hover */}
       <motion.button
         type="button"
         onClick={onClose}
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0, transition: { delay: 0.14, duration: 0.4, ease: [0.22, 1, 0.36, 1] } }}
-        exit={{ opacity: 0, y: 6, transition: { duration: 0.2, ease: 'easeIn' } }}
+        exit={{ opacity: 0, y: 6, transition: { duration: 0.18, ease: 'easeIn' } }}
         style={{ top: delta.closeBtnTop }}
-        className="fixed left-1/2 -translate-x-1/2 z-[60] px-4 py-2 bg-transparent border-0 text-[15px] md:text-base font-medium tracking-[0.04em] text-white/75 hover:text-white active:scale-95 transition-[color,transform] duration-200 cursor-pointer select-none drop-shadow-[0_2px_12px_rgba(0,0,0,0.65)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 rounded-lg"
+        className="fixed left-1/2 -translate-x-1/2 z-[60] px-4 py-2 bg-transparent border-0 text-[15px] md:text-base font-medium tracking-[0.04em] text-white/35 hover:text-white active:scale-95 transition-[color,transform,filter] duration-300 cursor-pointer select-none drop-shadow-[0_1px_6px_rgba(0,0,0,0.35)] hover:drop-shadow-[0_2px_12px_rgba(0,0,0,0.65)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 rounded-lg"
       >
         Cerrar
       </motion.button>
@@ -840,7 +854,14 @@ export const ImmersivePlayer = ({
 
   const [isCoverFocused, setIsCoverFocused] = useState(false);
   const [coverStageMounted, setCoverStageMounted] = useState(false);
-  const [coverFlipDelta, setCoverFlipDelta] = useState<CoverFlipDelta>({ dx: 0, dy: 0, size: 380, closeBtnTop: 680 });
+  const [coverFlipDelta, setCoverFlipDelta] = useState<CoverFlipDelta>({
+    originLeft: 120,
+    originTop: 180,
+    tx: 320,
+    ty: 0,
+    size: 380,
+    closeBtnTop: 680,
+  });
 
   const computeCoverDelta = (): CoverFlipDelta => {
     const vw = typeof window !== 'undefined' ? window.innerWidth : 1280;
@@ -849,14 +870,23 @@ export const ImmersivePlayer = ({
     const targetCy = vh * 0.47;
     const el = coverRef.current;
     if (!el) {
-      return { dx: 0, dy: 0, size: 380, closeBtnTop: Math.min(vh - 52, Math.round(targetCy + 190 + 34)) };
+      return {
+        originLeft: 120,
+        originTop: 180,
+        tx: 0,
+        ty: 0,
+        size: 380,
+        closeBtnTop: Math.min(vh - 52, Math.round(targetCy + 190 + 34)),
+      };
     }
     const r = el.getBoundingClientRect();
     const size = r.width || el.offsetWidth || 380;
     const closeBtnTop = Math.min(vh - 52, Math.round(targetCy + size / 2 + 34));
     return {
-      dx: (r.left + r.width / 2) - targetCx,
-      dy: (r.top + r.height / 2) - targetCy,
+      originLeft: r.left,
+      originTop: r.top,
+      tx: targetCx - (r.left + r.width / 2),
+      ty: targetCy - (r.top + r.height / 2),
       size,
       closeBtnTop,
     };
@@ -874,7 +904,6 @@ export const ImmersivePlayer = ({
 
   const closeCoverFocus = () => {
     if (!isCoverFocused) return;
-    setCoverFlipDelta(computeCoverDelta());
     setIsCoverFocused(false);
   };
 
@@ -1168,8 +1197,8 @@ export const ImmersivePlayer = ({
 
                 {/* Shadow tinted with the album color */}
                 <div
-                  className={`absolute inset-4 translate-y-8 rounded-[22px] blur-3xl pointer-events-none z-0 transition-opacity duration-300 ${
-                    (coverStageMounted || isCoverFocused) ? 'opacity-0' : 'opacity-70'
+                  className={`absolute inset-4 translate-y-8 rounded-[22px] blur-3xl pointer-events-none z-0 ${
+                    coverStageMounted ? 'opacity-0' : 'opacity-70'
                   }`}
                   style={{ background: dominantColor }}
                   aria-hidden="true"
