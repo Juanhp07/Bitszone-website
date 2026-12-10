@@ -462,8 +462,15 @@ export const ImmersivePlayer = ({
 
   const activeLyrics = lyricsResult?.lines || (track.title === "Somewhere I Belong" ? somewhereIBelongLyrics : null);
 
-  const durationSecs = Math.floor((track?.duration || 0) / 1000);
-  const currentSecs = progress * durationSecs;
+  const liveDurationSec =
+    audioElement && Number.isFinite(audioElement.duration) && audioElement.duration > 0
+      ? audioElement.duration
+      : 0;
+  const durationSecs = liveDurationSec > 0 ? liveDurationSec : Math.floor((track?.duration || 0) / 1000);
+  const currentSecs =
+    audioElement && Number.isFinite(audioElement.currentTime) && liveDurationSec > 0
+      ? audioElement.currentTime
+      : progress * durationSecs;
 
   let activeIndex = -1;
   if (activeLyrics && activeLyrics.length > 0) {

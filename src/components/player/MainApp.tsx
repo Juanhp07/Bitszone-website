@@ -449,11 +449,19 @@ export const MainApp = ({
 
     const handleTimeUpdate = () => {
       if (audioRef.current) {
-        setProgress(audioRef.current.currentTime / audioRef.current.duration || 0);
-        // time is moving, so it is not loading any more (a stalled "waiting" must never stay stuck)
-        if (!audioRef.current.paused && !audioRef.current.seeking) setIsAudioLoading(false);
-        const cf = generalSettingsRef.current.crossfadeDuration;
         const a = audioRef.current;
+        if (Number.isFinite(a.duration) && a.duration > 0) {
+          const realMs = Math.round(a.duration * 1000);
+          setNowPlayingTrack((prev) =>
+            prev && (!prev.duration || Math.abs(prev.duration - realMs) > 1500)
+              ? { ...prev, duration: realMs }
+              : prev
+          );
+        }
+        setProgress(a.currentTime / a.duration || 0);
+        // time is moving, so it is not loading any more (a stalled "waiting" must never stay stuck)
+        if (!a.paused && !a.seeking) setIsAudioLoading(false);
+        const cf = generalSettingsRef.current.crossfadeDuration;
         if (cf > 0 && !crossfadeOutRef.current && a.duration > cf * 2 && a.duration - a.currentTime <= cf) {
           crossfadeOutRef.current = true;
           fadeRef.current?.(0, Math.max(200, (a.duration - a.currentTime) * 1000), true);
