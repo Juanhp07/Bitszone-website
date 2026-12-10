@@ -1501,7 +1501,9 @@ export const ImmersivePlayer = ({
               <div className="flex items-center justify-center gap-3 sm:gap-6 md:gap-8 w-full max-w-4xl">
                 <button
                   onClick={onPrev}
-                  className="p-2.5 md:p-3.5 rounded-full bg-white/10 hover:bg-white/20 active:scale-95 text-white/80 hover:text-white backdrop-blur-2xl border border-white/20 shadow-[0_8px_24px_rgba(0,0,0,0.4)] transition-all cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400"
+                  className={`p-2.5 md:p-3.5 rounded-full bg-white/10 hover:bg-white/20 active:scale-95 text-white/80 hover:text-white backdrop-blur-2xl border border-white/20 shadow-[0_8px_24px_rgba(0,0,0,0.4)] transition-all duration-500 cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400 ${
+                    controlsIdle ? 'opacity-0 pointer-events-none' : 'opacity-100 pointer-events-auto'
+                  }`}
                   title="Canción anterior"
                   aria-label="Canción anterior"
                 >
@@ -1518,7 +1520,9 @@ export const ImmersivePlayer = ({
 
                 <button
                   onClick={onNext}
-                  className="p-2.5 md:p-3.5 rounded-full bg-white/10 hover:bg-white/20 active:scale-95 text-white/80 hover:text-white backdrop-blur-2xl border border-white/20 shadow-[0_8px_24px_rgba(0,0,0,0.4)] transition-all cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400"
+                  className={`p-2.5 md:p-3.5 rounded-full bg-white/10 hover:bg-white/20 active:scale-95 text-white/80 hover:text-white backdrop-blur-2xl border border-white/20 shadow-[0_8px_24px_rgba(0,0,0,0.4)] transition-all duration-500 cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400 ${
+                    controlsIdle ? 'opacity-0 pointer-events-none' : 'opacity-100 pointer-events-auto'
+                  }`}
                   title="Siguiente canción"
                   aria-label="Siguiente canción"
                 >
