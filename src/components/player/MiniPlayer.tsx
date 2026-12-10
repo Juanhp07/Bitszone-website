@@ -79,10 +79,10 @@ export const WavyProgress = ({ progress, isPlaying, thick = false }: { progress:
 
       // 3. Handle dot centered at the exact joint (width, MID)
       if (circleRef.current) {
-        const baseR = st.thick ? 8 : 6;
+        const baseR = st.thick ? 7 : 6;
         circleRef.current.setAttribute('cx', width.toFixed(1));
         circleRef.current.setAttribute('cy', MID.toString());
-        circleRef.current.setAttribute('r', (baseR + (st.thick ? 4 : 3.5) * st.grab).toFixed(2));
+        circleRef.current.setAttribute('r', (baseR + (st.thick ? 3.5 : 3.5) * st.grab).toFixed(2));
       }
 
       raf = requestAnimationFrame(draw);
@@ -97,7 +97,7 @@ export const WavyProgress = ({ progress, isPlaying, thick = false }: { progress:
   }, []);
 
   const strokeClasses = thick
-    ? 'stroke-[7.5px] md:stroke-[8.5px] group-hover:stroke-[9.5px] md:group-hover:stroke-[10.5px]'
+    ? 'stroke-[6.5px] md:stroke-[7px] group-hover:stroke-[8px] md:group-hover:stroke-[8.5px]'
     : 'stroke-[5px] md:stroke-[5.5px] group-hover:stroke-[6.5px] md:group-hover:stroke-[7px]';
 
   return (
@@ -122,9 +122,9 @@ export const WavyProgress = ({ progress, isPlaying, thick = false }: { progress:
       {/* Círculo indicador perfectamente unido al punto de transición */}
       <circle
         ref={circleRef}
-        r={thick ? '8' : '6'}
+        r={thick ? '7' : '6'}
         fill="white"
-        className={`transition-[r] duration-150 ${thick ? 'group-hover:r-[10]' : 'group-hover:r-[8]'} drop-shadow-[0_0_10px_rgba(255,255,255,0.95)]`}
+        className={`transition-[r] duration-150 ${thick ? 'group-hover:r-[9]' : 'group-hover:r-[8]'} drop-shadow-[0_0_10px_rgba(255,255,255,0.95)]`}
       />
     </svg>
   );
