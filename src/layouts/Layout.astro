@@ -35,5 +35,30 @@ const { title, scrollable = false } = Astro.props;
       import { installPressFx } from '../lib/pressFx';
       installPressFx();
     </script>
+    {scrollable && (
+      <script is:inline>
+        {`(() => {
+          if (window.location.hash) return;
+          const key = 'bitszone_page_scroll:' + window.location.pathname;
+          const restore = () => {
+            try {
+              const saved = Number(sessionStorage.getItem(key) || 0);
+              if (saved > 0) window.scrollTo(0, saved);
+            } catch {}
+          };
+          if (document.readyState === 'complete') restore();
+          else window.addEventListener('load', restore, { once: true });
+          let t = 0;
+          const save = () => {
+            try { sessionStorage.setItem(key, String(Math.round(window.scrollY))); } catch {}
+          };
+          window.addEventListener('scroll', () => {
+            clearTimeout(t);
+            t = setTimeout(save, 120);
+          }, { passive: true });
+          window.addEventListener('pagehide', save);
+        })();`}
+      </script>
+    )}
   </body>
 </html>

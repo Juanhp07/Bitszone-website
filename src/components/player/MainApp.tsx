@@ -673,7 +673,69 @@ export const MainApp = ({
     if (currentView !== 'album' && currentView !== 'artist') setNavSection(currentView);
   }, [currentView]);
 
+  const SCROLL_STORAGE_KEY = 'bitszone_view_scrolls';
+  const scrollPositionsRef = useRef<Record<string, number>>((() => {
+    if (typeof window === 'undefined') return {};
+    try {
+      const raw = sessionStorage.getItem(SCROLL_STORAGE_KEY);
+      return raw ? JSON.parse(raw) : {};
+    } catch {
+      return {};
+    }
+  })());
+  const currentScrollKey =
+    currentView === 'album'
+      ? `album:${selectedAlbum?.id ?? 'none'}`
+      : currentView === 'artist'
+        ? `artist:${selectedArtist?.name ?? 'none'}`
+        : currentView;
+  const activeScrollKeyRef = useRef(currentScrollKey);
+  const isRestoringScrollRef = useRef(false);
+  const scrollSaveTimerRef = useRef<number | null>(null);
+
+  const persistScrollPositions = () => {
+    try {
+      sessionStorage.setItem(SCROLL_STORAGE_KEY, JSON.stringify(scrollPositionsRef.current));
+    } catch {}
+  };
+
+  const handleMainScroll = (e: React.UIEvent<HTMLElement>) => {
+    if (isRestoringScrollRef.current) return;
+    const key = activeScrollKeyRef.current;
+    if (!key) return;
+    scrollPositionsRef.current[key] = e.currentTarget.scrollTop;
+    if (scrollSaveTimerRef.current) window.clearTimeout(scrollSaveTimerRef.current);
+    scrollSaveTimerRef.current = window.setTimeout(persistScrollPositions, 120);
+  };
+
+  React.useLayoutEffect(() => {
+    const prevKey = activeScrollKeyRef.current;
+    activeScrollKeyRef.current = currentScrollKey;
+    const el = mainScrollRef.current;
+    if (!el) return;
+    if (prevKey !== currentScrollKey) {
+      persistScrollPositions();
+    }
+    const targetTop = scrollPositionsRef.current[currentScrollKey] ?? 0;
+    isRestoringScrollRef.current = true;
+    el.scrollTop = targetTop;
+    let raf2 = 0;
+    const raf1 = requestAnimationFrame(() => {
+      if (mainScrollRef.current) mainScrollRef.current.scrollTop = targetTop;
+      raf2 = requestAnimationFrame(() => {
+        if (mainScrollRef.current) mainScrollRef.current.scrollTop = targetTop;
+        isRestoringScrollRef.current = false;
+      });
+    });
+    return () => {
+      cancelAnimationFrame(raf1);
+      cancelAnimationFrame(raf2);
+      isRestoringScrollRef.current = false;
+    };
+  }, [currentScrollKey, loading]);
+
   const handleSelectAlbum = async (album: Album) => {
+    scrollPositionsRef.current[`album:${album.id}`] = 0;
     setRadioFollow(false);
     setSelectedAlbum(album);
     setCurrentView('album');
@@ -685,6 +747,7 @@ export const MainApp = ({
 
   const handleSelectSongRadio = (track: Track, originAlbum: Album) => {
     const radioAlbum = buildSongRadio(track, originAlbum, albums);
+    scrollPositionsRef.current[`album:${radioAlbum.id}`] = 0;
     setRadioFollow(false);
     setSelectedAlbum(radioAlbum);
     setSelectedAlbumFull(radioAlbum);
@@ -1274,6 +1337,7 @@ export const MainApp = ({
                 id="main-scroll-container"
                 ref={mainScrollRef}
                 {...mainScrollProps}
+                onScroll={handleMainScroll}
                 className="flex-1 overflow-y-auto overscroll-y-contain relative z-10 scrollbar-hide flex flex-col"
                 style={{ scrollbarWidth: 'none', WebkitOverflowScrolling: 'touch' }}
               >
