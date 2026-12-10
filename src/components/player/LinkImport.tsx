@@ -3,6 +3,7 @@ import { Link2, MoreHorizontal, Play, Trash2 } from 'lucide-react';
 import { TrackMenu } from './TrackMenu';
 import { youtubeId, parseVideoTitle } from '../../lib/musicLink';
 import { findSong, albumKey } from '../../lib/localLibrary';
+import { canPlayYoutube } from '../../lib/youtubeAudio';
 import type { Track, Album } from './types';
 
 type Video = { id: string; title: string; artist?: string; album?: string; cover?: string; year?: string; genre?: string; duration?: number };
@@ -68,6 +69,11 @@ export const LinkImport = ({ onFile, onPlayTrack }: { onFile: (file: File) => Pr
     try {
       const id = youtubeId(url);
       if (id) {
+        setStatus('Verificando si el video se puede reproducir…');
+        const playable = await canPlayYoutube(id);
+        if (!playable) {
+          return setStatus('YouTube no permite reproducir este video fuera de su sitio.');
+        }
         const video = await describe(id);
         save([video, ...videos.filter(v => v.id !== id)]);
         play(video);
@@ -90,7 +96,7 @@ export const LinkImport = ({ onFile, onPlayTrack }: { onFile: (file: File) => Pr
       setText('');
       await onFile(new File([blob], name, { type: blob.type }));
     } catch {
-      setStatus('Ese sitio no deja descargar desde el navegador. Baja el archivo y agrégalo con «Agregar canciones».');
+      setStatus('Ese sitio no deja descargar desde el navegador. Baja el archivo y agrégalo con «Subir canciones».');
     } finally {
       setBusy(false);
     }

@@ -1,17 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { MoreHorizontal, Plus, Play, Trash2, Music, ExternalLink, Check, ChevronDown, Disc3, ShieldCheck } from 'lucide-react';
+import { MoreHorizontal, Plus, Play, Trash2, Music, Check, ChevronDown, Disc3, ShieldCheck } from 'lucide-react';
 import { listSongs, importSong, removeSong, localSongUrl, albumTracklist, toTrack, toAlbum, norm, type LocalSong } from '../../lib/localLibrary';
 import { LinkImport } from './LinkImport';
 import { TrackMenu } from './TrackMenu';
-import { SectionHero } from '../ui/SectionHero';
+import { SectionHero, SectionEmpty } from '../ui/SectionHero';
 import type { Track, Album } from './types';
-
-const SOURCES = [
-  ['Bandcamp', 'https://bandcamp.com', 'Compras directo al artista'],
-  ['Amazon Music', 'https://www.amazon.com/MP3-Music-Download/b?node=163856011', 'Compra de MP3'],
-  ['Jamendo', 'https://www.jamendo.com', 'Música independiente gratis'],
-  ['Free Music Archive', 'https://freemusicarchive.org', 'Música con licencias libres'],
-];
 
 type Group = { album: Album; songs: LocalSong[] };
 
@@ -99,7 +92,7 @@ export const MyMusicView = ({ onPlayTrack }: { onPlayTrack: (track: Track, album
               disabled={!!progress}
               className="flex items-center gap-2 h-11 px-5 rounded-full bg-white text-black font-semibold cursor-pointer disabled:opacity-60 hover:scale-[1.03] active:scale-[0.98] transition-transform shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400"
             >
-              <Plus className="w-4 h-4" aria-hidden="true" /> {progress || 'Agregar canciones'}
+              <Plus className="w-4 h-4" aria-hidden="true" /> {progress || 'Subir canciones'}
             </button>
             <input ref={input} type="file" accept="audio/*" multiple hidden onChange={e => add(e.target.files)} />
           </>
@@ -110,24 +103,12 @@ export const MyMusicView = ({ onPlayTrack }: { onPlayTrack: (track: Track, album
         <LinkImport onFile={file => add([file])} onPlayTrack={onPlayTrack} />
 
         {!groups.length && !progress && (
-          <div
-            onClick={() => input.current?.click()}
-            role="button"
-            tabIndex={0}
-            onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); input.current?.click(); } }}
-            className="flex flex-col items-center justify-center text-center gap-4 px-6 py-16 md:py-20 rounded-[28px] bg-white/[0.03] hover:bg-white/[0.05] backdrop-blur-xl transition-colors cursor-pointer"
-          >
-            <div
-              className="w-20 h-20 rounded-full flex items-center justify-center backdrop-blur-2xl"
-              style={{ background: 'rgba(192, 132, 252, 0.16)' }}
-            >
-              <Music className="w-9 h-9 text-white/90" aria-hidden="true" />
-            </div>
-            <h3 className="text-xl md:text-2xl font-bold text-white tracking-tight">Tu música local aparecerá aquí</h3>
-            <p className="text-white/55 text-sm md:text-base max-w-md leading-relaxed">
-              Arrastra aquí tus archivos MP3 o usa «Agregar canciones». Bitszone reconoce el álbum, la portada y la letra automáticamente.
-            </p>
-          </div>
+          <SectionEmpty
+            type="mymusic"
+            icon={Music}
+            title="Aún no tienes música agregada"
+            text="Sube archivos con «Subir canciones», arrástralos aquí o pega un link de YouTube para escucharlos."
+          />
         )}
 
         {groups.map(group => {
@@ -198,29 +179,6 @@ export const MyMusicView = ({ onPlayTrack }: { onPlayTrack: (track: Track, album
             </section>
           );
         })}
-
-        <section className="mt-10 pt-6 border-t border-white/[0.06]">
-          <h2 className="text-white/45 text-[11px] font-bold tracking-[0.2em] uppercase mb-3 px-1">
-            Dónde conseguir música legalmente
-          </h2>
-          <div className="grid sm:grid-cols-2 gap-2.5">
-            {SOURCES.map(([name, url, note]) => (
-              <a
-                key={name}
-                href={url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center justify-between gap-3 rounded-2xl bg-white/[0.04] hover:bg-white/[0.08] backdrop-blur-xl px-5 py-3.5 transition-colors no-underline group/src"
-              >
-                <span>
-                  <span className="block text-sm md:text-base text-white font-semibold">{name}</span>
-                  <span className="block text-xs text-white/50">{note}</span>
-                </span>
-                <ExternalLink className="w-4 h-4 shrink-0 text-white/35 group-hover/src:text-white/75 transition-colors" aria-hidden="true" />
-              </a>
-            ))}
-          </div>
-        </section>
 
         {menu && <TrackMenu track={menu.track} album={menu.album} anchor={menu} onClose={() => setMenu(null)} hideGoToAlbum />}
       </div>

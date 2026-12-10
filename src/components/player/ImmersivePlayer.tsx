@@ -248,20 +248,58 @@ export const ImmersivePlayer = ({
     saveCavaSettings(DEFAULT_CAVA_SETTINGS);
   };
 
+  const isYoutubeTrack = Boolean(track?.previewUrl?.startsWith('youtube:'));
+
   const [currentTab, setCurrentTab] = useState<"pistas" | "letra" | "cola" | "inmersion">(
-    activeTab === "letra" ? "letra" : activeTab === "cola" ? "cola" : activeTab === "inmersion" ? "inmersion" : "pistas"
+    activeTab === "letra" ? "letra" : activeTab === "cola" ? "cola" : (activeTab === "inmersion" && !isYoutubeTrack) ? "inmersion" : "pistas"
   );
 
   useEffect(() => {
     if (activeTab === "letra" || activeTab === "cola" || activeTab === "pistas" || activeTab === "inmersion") {
-      setCurrentTab(activeTab);
+      setCurrentTab(activeTab === "inmersion" && isYoutubeTrack ? "pistas" : activeTab);
     }
-  }, [activeTab]);
+  }, [activeTab, isYoutubeTrack]);
+
+  useEffect(() => {
+    if (isYoutubeTrack && currentTab === "inmersion") {
+      setCurrentTab("pistas");
+      onTabChange?.("pistas");
+    }
+  }, [isYoutubeTrack, currentTab, onTabChange]);
 
   const handleTabSelect = (tab: "pistas" | "letra" | "cola" | "inmersion") => {
+    if (tab === "inmersion" && isYoutubeTrack) return;
     setCurrentTab(tab);
     onTabChange?.(tab);
   };
+
+  // Auto-hide Minimize button after 3s of cursor inactivity
+  const [controlsIdle, setControlsIdle] = useState(false);
+  useEffect(() => {
+    if (!isExpanded) {
+      setControlsIdle(false);
+      return;
+    }
+    let timer = window.setTimeout(() => setControlsIdle(true), 3000);
+    const wake = () => {
+      setControlsIdle(false);
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => setControlsIdle(true), 3000);
+    };
+    window.addEventListener('mousemove', wake, { passive: true });
+    window.addEventListener('pointermove', wake, { passive: true });
+    window.addEventListener('pointerdown', wake, { passive: true });
+    window.addEventListener('touchstart', wake, { passive: true });
+    window.addEventListener('keydown', wake);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('mousemove', wake);
+      window.removeEventListener('pointermove', wake);
+      window.removeEventListener('pointerdown', wake);
+      window.removeEventListener('touchstart', wake);
+      window.removeEventListener('keydown', wake);
+    };
+  }, [isExpanded]);
 
   // Ultra-fluid scrub handling for full-screen immersion timeline
   const [scrubProgress, setScrubProgress] = useState<number | null>(null);
@@ -350,28 +388,33 @@ export const ImmersivePlayer = ({
     }
   };
 
-  const volumeRef = React.useRef<HTMLDivElement>(null);
-  const isDraggingVol = React.useRef(false);
-  const [volDragging, setVolDragging] = useState(false);
-  const [volBubble, setVolBubble] = useState(false);   // the % bubble: while dragging and for a moment after any change
-  const [volPull, setVolPull] = useState(0);            // px the bars are stretched when you pull past the top / bottom
-  const volBubbleTimer = React.useRef<ReturnType<typeof setTimeout>>(undefined);
-  const flashVolBubble = () => {
-    setVolBubble(true);
-    clearTimeout(volBubbleTimer.current);
-    volBubbleTimer.current = setTimeout(() => setVolBubble(false), 900);
-  };
-  const handleVolumeDrag = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!setVolume || !volumeRef.current) return;
-    const rect = volumeRef.current.getBoundingClientRect();
-    const raw = 1 - ((e.clientY - rect.top) / rect.height);
-    const p = Math.max(0, Math.min(1, raw));
-    // rubber band: past the ends the bars follow the finger with resistance
-    const over = raw > 1 ? raw - 1 : raw < 0 ? raw : 0;
-    setVolPull(Math.max(-14, Math.min(14, -over * rect.height * 0.35)));
-    const newVol = Math.round(p * 20) * 5;
-    if (newVol !== volume) { setVolume(newVol); flashVolBubble(); }
-  };
+  const [volPopoverOpen, setVolPopoverOpen] = useState(false);
+  const volDockRef = useRef<HTMLDivElement>(null);
+  const lastVolRef = useRef(volume > 0 ? volume : 100);
+  if (volume > 0) lastVolRef.current = volume;
+
+  useEffect(() => {
+    if (!isExpanded) setVolPopoverOpen(false);
+  }, [isExpanded]);
+
+  useEffect(() => {
+    if (!volPopoverOpen) return;
+    const onDown = (e: PointerEvent) => {
+      if (volDockRef.current && !volDockRef.current.contains(e.target as Node)) {
+        setVolPopoverOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setVolPopoverOpen(false);
+    };
+    window.addEventListener('pointerdown', onDown);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('pointerdown', onDown);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [volPopoverOpen]);
+
   const VolIcon = (volume || 0) === 0 ? VolumeX : (volume || 0) < 50 ? Volume1 : Volume2;
 
   const [lyricsResult, setLyricsResult] = useState<LyricsResult | null>(null);
@@ -646,26 +689,35 @@ export const ImmersivePlayer = ({
 
 
 
-  // Inmersión toggle: in the tabs row (desktop, track list showing) or in the top-right corner (phones, immersion mode).
-  // `compact` = icon only below xl, so it fits next to the tabs on medium screens.
-  const immersionToggle = (compact: boolean) => (
-    <button
-      onClick={() => handleTabSelect(currentTab === 'inmersion' ? 'pistas' : 'inmersion')}
-      className={`group flex items-center h-10 md:h-11 rounded-full ${compact ? 'w-11 justify-center xl:w-auto xl:px-4' : 'px-3.5 md:px-4'} backdrop-blur-2xl border shadow-[0_8px_30px_rgba(0,0,0,0.35)] transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400 cursor-pointer select-none gap-2 ${
-        currentTab === 'inmersion'
-          ? 'bg-purple-600/35 border-purple-400/80 text-white shadow-[0_0_24px_rgba(168,85,247,0.4)]'
-          : 'bg-white/10 hover:bg-white/15 active:bg-white/20 border-white/20 hover:border-white/30 text-white/90 hover:text-white'
-      }`}
-      title={currentTab === 'inmersion' ? "Salir de modo inmersión" : "Modo inmersión visual"}
-      aria-label="Modo inmersión"
-      aria-pressed={currentTab === 'inmersion'}
-    >
-      <Sparkles className={`w-4 h-4 md:w-5 md:h-5 transition-transform duration-300 group-hover:scale-110 shrink-0 ${currentTab === 'inmersion' ? 'text-purple-300' : 'text-white/90'}`} strokeWidth={2.2} aria-hidden="true" />
-      <span className={`text-xs md:text-sm font-medium tracking-wide whitespace-nowrap ${compact ? 'hidden xl:inline' : ''}`}>
-        Inmersión
-      </span>
-    </button>
-  );
+  // Inmersión toggle: hidden for YouTube tracks; expands on hover like Minimize when inactive, keeps label fixed when active.
+  const immersionToggle = () => {
+    if (isYoutubeTrack) return null;
+    const isActive = currentTab === 'inmersion';
+    return (
+      <button
+        onClick={() => handleTabSelect(isActive ? 'pistas' : 'inmersion')}
+        className={`group flex items-center h-10 md:h-11 rounded-full backdrop-blur-2xl border shadow-[0_8px_30px_rgba(0,0,0,0.35)] transition-[width,padding,background-color,border-color,box-shadow] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400 cursor-pointer overflow-hidden select-none ${
+          isActive
+            ? 'w-auto px-3.5 md:px-4 gap-2 bg-purple-600/35 border-purple-400/80 text-white shadow-[0_0_24px_rgba(168,85,247,0.4)]'
+            : 'w-10 md:w-11 hover:w-[126px] md:hover:w-[136px] bg-white/10 hover:bg-white/15 active:bg-white/20 border-white/20 hover:border-white/30 text-white/90 hover:text-white [@media(hover:none)]:!w-10 md:[@media(hover:none)]:!w-11'
+        }`}
+        title={isActive ? "Salir de modo inmersión" : "Modo inmersión visual"}
+        aria-label="Modo inmersión"
+        aria-pressed={isActive}
+      >
+        <div className={isActive ? 'flex items-center justify-center shrink-0' : 'w-10 md:w-11 h-10 md:h-11 flex items-center justify-center shrink-0'}>
+          <Sparkles className={`w-4 h-4 md:w-5 md:h-5 transition-transform duration-300 group-hover:scale-110 shrink-0 ${isActive ? 'text-purple-300' : 'text-white/90'}`} strokeWidth={2.2} aria-hidden="true" />
+        </div>
+        <span className={`text-xs md:text-sm font-medium tracking-wide whitespace-nowrap ${
+          isActive
+            ? 'opacity-100'
+            : 'opacity-0 group-hover:opacity-100 [@media(hover:none)]:hidden transition-opacity duration-200 delay-75 pr-3.5'
+        }`}>
+          Inmersión
+        </span>
+      </button>
+    );
+  };
 
   return createPortal(
     <>
@@ -704,26 +756,56 @@ export const ImmersivePlayer = ({
         }`}
       >
 
-        {/* Album ambience: same blurred cover as the album page, a touch darker */}
+        {/* Album ambience: Apple Music-style slow drifting blurred cover layers */}
         <div className="fixed inset-0 z-0 pointer-events-none overflow-hidden">
-           <div className="absolute inset-0 bg-black/55 z-10" />
-           <AnimatePresence>
-             {coverSource && (
-               <motion.div
-                 key={coverSource}
-                 initial={{ opacity: 0 }}
-                 animate={{ opacity: 0.9 }}
-                 exit={{ opacity: 0 }}
-                 transition={{ duration: 0.8, ease: 'easeInOut' }}
-                 className={`absolute inset-0 bg-cover bg-center blur-[120px] saturate-150 transition-transform duration-700 ease-[cubic-bezier(0.32,0.72,0,1)] ${isExpanded ? 'scale-125' : 'scale-150'}`}
-                 style={{ backgroundImage: `url(${coverSource})` }}
-               />
-             )}
-           </AnimatePresence>
+          <style>{`
+            @keyframes bzAmbientDriftA {
+              0%   { transform: translate3d(-4%, -3%, 0) scale(1.28) rotate(0deg); }
+              33%  { transform: translate3d(5%, 3%, 0) scale(1.38) rotate(8deg); }
+              66%  { transform: translate3d(-2%, 6%, 0) scale(1.32) rotate(-6deg); }
+              100% { transform: translate3d(-4%, -3%, 0) scale(1.28) rotate(0deg); }
+            }
+            @keyframes bzAmbientDriftB {
+              0%   { transform: translate3d(5%, 4%, 0) scale(1.35) rotate(0deg); }
+              50%  { transform: translate3d(-6%, -5%, 0) scale(1.45) rotate(-10deg); }
+              100% { transform: translate3d(5%, 4%, 0) scale(1.35) rotate(0deg); }
+            }
+            .bz-ambient-layer-a { animation: bzAmbientDriftA 26s ease-in-out infinite; will-change: transform; }
+            .bz-ambient-layer-b { animation: bzAmbientDriftB 34s ease-in-out infinite; will-change: transform; }
+            @media (prefers-reduced-motion: reduce) {
+              .bz-ambient-layer-a, .bz-ambient-layer-b { animation: none !important; }
+            }
+          `}</style>
+          <div className="absolute inset-0 bg-black/52 z-10" />
+          <AnimatePresence>
+            {coverSource && (
+              <motion.div
+                key={coverSource}
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 0.92 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.8, ease: 'easeInOut' }}
+                className="absolute inset-0"
+              >
+                <div
+                  className="bz-ambient-layer-a absolute -inset-12 bg-cover bg-center blur-[110px] saturate-150 opacity-85"
+                  style={{ backgroundImage: `url(${coverSource})` }}
+                />
+                <div
+                  className="bz-ambient-layer-b absolute -inset-16 bg-cover bg-center blur-[140px] saturate-[1.8] opacity-55 mix-blend-screen"
+                  style={{ backgroundImage: `url(${coverSource})` }}
+                />
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
 
-        {/* Botón Minimizar estilo circular Liquid Glass con expansión suave a texto en hover */}
-        <div className="absolute top-3 md:top-8 xl:top-10 left-3 md:left-8 xl:left-10 z-50">
+        {/* Botón Minimizar estilo circular Liquid Glass con expansión suave a texto en hover y auto-ocultado tras 3s */}
+        <div
+          className={`absolute top-3 md:top-8 xl:top-10 left-3 md:left-8 xl:left-10 z-50 transition-opacity duration-500 ${
+            controlsIdle ? 'opacity-0 pointer-events-none' : 'opacity-100 pointer-events-auto'
+          }`}
+        >
           <button
             onClick={onClose}
             className="group flex items-center h-10 md:h-11 w-10 md:w-11 hover:w-[114px] md:hover:w-[124px] rounded-full bg-white/10 hover:bg-white/15 active:bg-white/20 backdrop-blur-2xl border border-white/20 hover:border-white/30 shadow-[0_8px_30px_rgba(0,0,0,0.35)] text-white/90 hover:text-white transition-[width,background-color,border-color,box-shadow] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400 cursor-pointer overflow-hidden select-none max-md:!w-10 max-md:!bg-transparent max-md:!border-transparent max-md:!shadow-none max-md:backdrop-blur-none [@media(hover:none)]:!w-10 md:[@media(hover:none)]:!w-11"
@@ -742,7 +824,7 @@ export const ImmersivePlayer = ({
 
         {/* Botón Inmersión y Ajustes en la parte superior derecha */}
         <div className="absolute top-3 md:top-8 xl:top-10 right-3 md:right-8 xl:right-10 z-50 flex items-center gap-2 md:gap-2.5">
-          {currentTab === 'inmersion' && (
+          {currentTab === 'inmersion' && !isYoutubeTrack && (
             <button
               onClick={() => setIsCavaSettingsOpen(true)}
               className="group flex items-center h-10 md:h-11 w-10 md:w-11 hover:w-[184px] md:hover:w-[196px] rounded-full bg-white/10 hover:bg-white/20 active:bg-white/25 backdrop-blur-2xl border border-white/20 hover:border-white/35 shadow-[0_8px_30px_rgba(0,0,0,0.35)] text-white/90 hover:text-white transition-[width,background-color,border-color,box-shadow] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400 cursor-pointer overflow-hidden select-none"
@@ -758,103 +840,11 @@ export const ImmersivePlayer = ({
             </button>
           )}
 
-          {currentTab === 'inmersion' && immersionToggle(false)}
+          {currentTab === 'inmersion' && immersionToggle()}
         </div>
 
         {/* 1. LEFT: Unified Cover, Info & Controls */}
-        <div className={`${currentTab === 'inmersion' ? 'hidden' : 'flex'} w-full md:w-[52%] h-[100dvh] md:h-full shrink-0 relative flex-col justify-center items-center group px-6 md:px-12 md:pl-32 xl:pl-40 pt-14 pb-[104px] md:pt-20 md:pb-10 md:overflow-y-auto scrollbar-hide transition-transform ease-[cubic-bezier(0.32,0.72,0,1)] ${isExpanded ? 'transform-none duration-700' : 'translate-y-6 scale-[0.97] duration-300'}`}>
-           {/* Vertical Volume Control (Always visible, aligned with minimize button) */}
-           <div className="hidden md:flex absolute left-6 md:left-8 xl:left-10 top-1/2 -translate-y-1/2 z-50 w-11 md:w-12 flex-col items-center gap-2 opacity-100 transition-all duration-300">
-             <button
-               onClick={() => { setVolume && setVolume(100); flashVolBubble(); }}
-               className="mb-2 p-2 hover:bg-white/10 rounded-full cursor-pointer group/icon focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400 pop-press"
-               title="Volumen al máximo (100%)"
-               aria-label="Subir volumen al máximo"
-             >
-               <PopSwap className="w-4 h-4 md:w-5 md:h-5 text-white/50 group-hover/icon:text-white transition-colors" items={[
-                 { id: 'mute', on: (volume || 0) === 0, node: <VolumeX className="w-4 h-4 md:w-5 md:h-5" aria-hidden="true" /> },
-                 { id: 'low', on: (volume || 0) > 0 && (volume || 0) < 50, node: <Volume1 className="w-4 h-4 md:w-5 md:h-5" aria-hidden="true" /> },
-                 { id: 'high', on: (volume || 0) >= 50, node: <Volume2 className="w-4 h-4 md:w-5 md:h-5" aria-hidden="true" /> },
-               ]} />
-             </button>
-             <div
-               ref={volumeRef}
-               data-no-pressfx
-               className="relative flex flex-col gap-[3px] py-1 touch-none"
-               style={{ transform: `scaleY(${1 + Math.abs(volPull) / 160}) translateY(${volPull * 0.4}px)`, transformOrigin: volPull >= 0 ? 'bottom' : 'top', transition: volDragging ? 'transform 60ms linear' : 'transform 520ms cubic-bezier(0.34,1.56,0.64,1)' }}
-               onPointerDown={(e) => {
-                 isDraggingVol.current = true;
-                 setVolDragging(true);
-                 handleVolumeDrag(e);
-                 e.currentTarget.setPointerCapture(e.pointerId);
-               }}
-               onPointerMove={(e) => {
-                 if (isDraggingVol.current) handleVolumeDrag(e);
-               }}
-               onPointerUp={(e) => {
-                 isDraggingVol.current = false;
-                 setVolDragging(false);
-                 setVolPull(0);
-                 e.currentTarget.releasePointerCapture(e.pointerId);
-                 flashVolBubble();
-               }}
-               onPointerCancel={(e) => {
-                 isDraggingVol.current = false;
-                 setVolDragging(false);
-                 setVolPull(0);
-                 e.currentTarget.releasePointerCapture(e.pointerId);
-               }}
-               onWheel={(e) => {
-                 e.stopPropagation();
-                 if (!setVolume) return;
-                 const delta = e.deltaY;
-                 const currentVol = volume || 0;
-                 let newVol = currentVol;
-                 if (delta > 0) newVol = Math.max(0, currentVol - 5);
-                 if (delta < 0) newVol = Math.min(100, currentVol + 5);
-                 if (newVol !== currentVol) {
-                   setVolume(newVol);
-                   flashVolBubble();
-                 }
-               }}
-             >
-               {/* value bubble: pops next to the level while you drag or change the volume */}
-               <div
-                 aria-hidden="true"
-                 className={`absolute left-full ml-3 px-2.5 py-1 rounded-full bg-black/40 backdrop-blur-xl text-xs font-semibold text-white tabular-nums pointer-events-none transition-[opacity,transform] duration-200 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${volBubble || volDragging ? 'opacity-100 scale-100' : 'opacity-0 scale-50'}`}
-                 style={{ top: `calc(${(1 - (volume || 0) / 100) * 100}% - 12px)`, transition: 'top 90ms linear, opacity 200ms, transform 200ms cubic-bezier(0.34,1.56,0.64,1)' }}
-               >
-                 {Math.round(volume || 0)}%
-               </div>
-               {Array.from({ length: 20 }).map((_, i) => {
-                 const level = (20 - i) * 5;
-                 const isActive = (volume || 0) >= level;
-                 return (
-                   <button
-                     key={level}
-                     onClick={(e) => { e.stopPropagation(); setVolume && setVolume(level); }}
-                     className="py-[2px] px-1 flex items-center justify-center group/line cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-purple-400 rounded-sm"
-                     title={`Ajustar volumen al ${level}%`}
-                     aria-label={`Volumen ${level}%`}
-                   >
-                     {/* bars near the current level swell while you hold the control, like a wave under the finger */}
-                     <div
-                       className={`w-6 h-1 rounded-full transition-[background-color,box-shadow,transform] duration-150 ${isActive ? 'bg-white shadow-[0_0_8px_rgba(255,255,255,0.6)]' : 'bg-white/20 group-hover/line:bg-white/60 group-hover/line:scale-y-150'}`}
-                       style={volDragging ? { transform: `scale(${1 + 0.55 * Math.exp(-Math.abs(level - (volume || 0)) / 12)}, ${1 + 0.9 * Math.exp(-Math.abs(level - (volume || 0)) / 12)})` } : undefined}
-                     />
-                   </button>
-                 );
-               })}
-             </div>
-             <button
-               onClick={() => { setVolume && setVolume(0); flashVolBubble(); }}
-               className="mt-2 p-2 hover:bg-white/10 rounded-full cursor-pointer group/icon focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400 pop-press"
-               title="Silenciar reproductor"
-               aria-label="Silenciar reproductor"
-             >
-               <VolumeX className={`w-4 h-4 md:w-5 md:h-5 transition-colors ${(volume || 0) === 0 ? 'text-white' : 'text-white/50 group-hover/icon:text-white'}`} aria-hidden="true" />
-             </button>
-           </div>
+        <div className={`${currentTab === 'inmersion' ? 'hidden' : 'flex'} w-full md:w-[52%] h-[100dvh] md:h-full shrink-0 relative flex-col justify-center items-center group px-6 md:px-12 pt-14 pb-[104px] md:pt-20 md:pb-10 md:overflow-y-auto scrollbar-hide transition-transform ease-[cubic-bezier(0.32,0.72,0,1)] ${isExpanded ? 'transform-none duration-700' : 'translate-y-6 scale-[0.97] duration-300'}`}>
 
            {/* Floating Content: Album Title -> Square -> Artist -> Player Controls */}
            <div className="relative z-30 flex flex-col items-center justify-center w-full max-w-2xl">
@@ -889,54 +879,95 @@ export const ImmersivePlayer = ({
                   <div className="absolute inset-0 rounded-[inherit] shadow-[inset_0_1px_0_rgba(255,255,255,0.35),inset_0_0_0_1px_rgba(255,255,255,0.06)] pointer-events-none" />
                 </div>
 
-                {/* Actions dock for the song (desktop), literally identical to AlbumView dock */}
-                <div className="hidden md:flex absolute -bottom-4 -right-2 z-20 items-center justify-center gap-1.5 p-1.5 rounded-full overflow-hidden isolate [&>*:not(:first-child)]:relative [&>*:not(:first-child)]:z-10 bg-black/20 hover:bg-black/15 backdrop-blur-2xl backdrop-saturate-[1.8] border border-white/30 shadow-[inset_0_1px_1px_rgba(255,255,255,0.45),0_16px_40px_rgba(0,0,0,0.35)] w-max transition-all">
-                  {/* Frosted liquid glass refraction underlay */}
-                  <span aria-hidden="true" className="absolute inset-0 z-0 pointer-events-none overflow-hidden rounded-[inherit]">
-                    {coverSource ? (
-                      <img
-                        src={coverSource}
-                        alt=""
-                        className="absolute -right-2 -bottom-4 w-[clamp(140px,min(28vw,540px,calc(100dvh-440px)),540px)] h-[clamp(140px,min(28vw,540px,calc(100dvh-440px)),540px)] aspect-square max-w-none object-cover blur-xl saturate-[2.2] brightness-[0.85] opacity-80"
-                      />
-                    ) : null}
-                    <span className="absolute inset-0 bg-[radial-gradient(120%_160%_at_50%_0%,rgba(255,255,255,0.14),rgba(255,255,255,0.03))]" />
-                  </span>
-                  <button
-                    onClick={() => toggleFavorite(track, album)}
-                    className={`group/favbtn w-11 h-11 flex items-center justify-center rounded-full hover:bg-white/15 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400 cursor-pointer ${isFavorite(track.id) ? 'text-[#c084fc] hover:text-[#d8b4fe]' : 'text-white/75 hover:text-white'}`}
-                    title={isFavorite(track.id) ? 'Quitar de favoritos' : 'Añadir a favoritos'}
-                    aria-label={isFavorite(track.id) ? `Quitar ${track.title} de favoritos` : `Añadir ${track.title} a favoritos`}
-                  >
-                    {isFavorite(track.id) ? (
-                      <>
-                        <Heart className="w-5 h-5 block group-hover/favbtn:hidden" fill="currentColor" aria-hidden="true" />
-                        <HeartOff className="w-5 h-5 hidden group-hover/favbtn:block" aria-hidden="true" />
-                      </>
-                    ) : (
-                      <Heart className="w-5 h-5" fill="none" aria-hidden="true" />
-                    )}
-                  </button>
-                  <button
-                    onClick={() => handleRowDownload(track, album)}
-                    disabled={isDownloaded(track.id) || downloadingIds.includes(track.id)}
-                    className="w-11 h-11 flex items-center justify-center rounded-full hover:bg-white/15 text-white/75 hover:text-white transition-colors disabled:hover:bg-transparent disabled:cursor-default focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400 cursor-pointer"
-                    title={downloadingIds.includes(track.id) ? 'Descargando...' : isDownloaded(track.id) ? 'Canción descargada' : `Descargar ${track.title}`}
-                    aria-label={downloadingIds.includes(track.id) ? 'Descargando canción' : isDownloaded(track.id) ? 'Canción descargada' : `Descargar ${track.title}`}
-                  >
-                    {downloadingIds.includes(track.id) ? <Loader2 className="w-5 h-5 animate-spin text-[#c084fc]" aria-hidden="true" />
-                      : isDownloaded(track.id) ? <CheckCircle className="w-5 h-5 text-[#c084fc]" strokeWidth={2.5} aria-hidden="true" />
-                      : <Download className="w-5 h-5" aria-hidden="true" />}
-                  </button>
-                  <div className="relative z-50">
-                    <button
-                      onClick={(e) => openRowMenu(e, track, album, true, false)}
-                      className="w-11 h-11 flex items-center justify-center rounded-full hover:bg-white/15 text-white/75 hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400 cursor-pointer"
-                      title="Más opciones"
-                      aria-label={`Más opciones para ${track.title}`}
+                {/* Actions dock for the song (desktop), literally identical to AlbumView dock + volume control */}
+                <div ref={volDockRef} className="hidden md:block absolute -bottom-4 -right-2 z-20">
+                  {volPopoverOpen && (
+                    <div
+                      onClick={(e) => e.stopPropagation()}
+                      className="absolute bottom-full right-0 mb-3 z-50 flex items-center gap-3 px-4 py-2.5 rounded-full bg-black/70 backdrop-blur-2xl border border-white/25 shadow-[0_16px_40px_rgba(0,0,0,0.55)]"
                     >
-                      <MoreHorizontal className="w-5 h-5" aria-hidden="true" />
+                      <button
+                        type="button"
+                        onClick={() => setVolume?.((volume || 0) === 0 ? (lastVolRef.current || 100) : 0)}
+                        className="text-white/80 hover:text-white transition-colors cursor-pointer shrink-0"
+                        title={(volume || 0) === 0 ? 'Activar sonido' : 'Silenciar'}
+                        aria-label={(volume || 0) === 0 ? 'Activar sonido' : 'Silenciar'}
+                      >
+                        <VolIcon className="w-4 h-4" aria-hidden="true" />
+                      </button>
+                      <input
+                        type="range"
+                        min={0}
+                        max={100}
+                        value={Math.round(volume || 0)}
+                        onChange={(e) => setVolume?.(Number(e.target.value))}
+                        aria-label="Volumen"
+                        className="w-28 h-1.5 accent-purple-400 cursor-pointer"
+                      />
+                      <span className="text-xs font-medium text-white/80 tabular-nums w-8 text-right">
+                        {Math.round(volume || 0)}%
+                      </span>
+                    </div>
+                  )}
+
+                  <div className="flex items-center justify-center gap-1.5 p-1.5 rounded-full overflow-hidden isolate [&>*:not(:first-child)]:relative [&>*:not(:first-child)]:z-10 bg-black/20 hover:bg-black/15 backdrop-blur-2xl backdrop-saturate-[1.8] border border-white/30 shadow-[inset_0_1px_1px_rgba(255,255,255,0.45),0_16px_40px_rgba(0,0,0,0.35)] w-max transition-all">
+                    {/* Frosted liquid glass refraction underlay */}
+                    <span aria-hidden="true" className="absolute inset-0 z-0 pointer-events-none overflow-hidden rounded-[inherit]">
+                      {coverSource ? (
+                        <img
+                          src={coverSource}
+                          alt=""
+                          className="absolute -right-2 -bottom-4 w-[clamp(140px,min(28vw,540px,calc(100dvh-440px)),540px)] h-[clamp(140px,min(28vw,540px,calc(100dvh-440px)),540px)] aspect-square max-w-none object-cover blur-xl saturate-[2.2] brightness-[0.85] opacity-80"
+                        />
+                      ) : null}
+                      <span className="absolute inset-0 bg-[radial-gradient(120%_160%_at_50%_0%,rgba(255,255,255,0.14),rgba(255,255,255,0.03))]" />
+                    </span>
+                    <button
+                      onClick={() => toggleFavorite(track, album)}
+                      className={`group/favbtn w-11 h-11 flex items-center justify-center rounded-full hover:bg-white/15 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400 cursor-pointer ${isFavorite(track.id) ? 'text-[#c084fc] hover:text-[#d8b4fe]' : 'text-white/75 hover:text-white'}`}
+                      title={isFavorite(track.id) ? 'Quitar de favoritos' : 'Añadir a favoritos'}
+                      aria-label={isFavorite(track.id) ? `Quitar ${track.title} de favoritos` : `Añadir ${track.title} a favoritos`}
+                    >
+                      {isFavorite(track.id) ? (
+                        <>
+                          <Heart className="w-5 h-5 block group-hover/favbtn:hidden" fill="currentColor" aria-hidden="true" />
+                          <HeartOff className="w-5 h-5 hidden group-hover/favbtn:block" aria-hidden="true" />
+                        </>
+                      ) : (
+                        <Heart className="w-5 h-5" fill="none" aria-hidden="true" />
+                      )}
                     </button>
+                    <button
+                      onClick={() => handleRowDownload(track, album)}
+                      disabled={isDownloaded(track.id) || downloadingIds.includes(track.id)}
+                      className="w-11 h-11 flex items-center justify-center rounded-full hover:bg-white/15 text-white/75 hover:text-white transition-colors disabled:hover:bg-transparent disabled:cursor-default focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400 cursor-pointer"
+                      title={downloadingIds.includes(track.id) ? 'Descargando...' : isDownloaded(track.id) ? 'Canción descargada' : `Descargar ${track.title}`}
+                      aria-label={downloadingIds.includes(track.id) ? 'Descargando canción' : isDownloaded(track.id) ? 'Canción descargada' : `Descargar ${track.title}`}
+                    >
+                      {downloadingIds.includes(track.id) ? <Loader2 className="w-5 h-5 animate-spin text-[#c084fc]" aria-hidden="true" />
+                        : isDownloaded(track.id) ? <CheckCircle className="w-5 h-5 text-[#c084fc]" strokeWidth={2.5} aria-hidden="true" />
+                        : <Download className="w-5 h-5" aria-hidden="true" />}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => { e.stopPropagation(); setVolPopoverOpen((v) => !v); }}
+                      className={`w-11 h-11 flex items-center justify-center rounded-full hover:bg-white/15 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400 cursor-pointer ${volPopoverOpen ? 'bg-white/15 text-white' : 'text-white/75 hover:text-white'}`}
+                      title={`Volumen (${Math.round(volume || 0)}%)`}
+                      aria-label="Controlar volumen"
+                      aria-expanded={volPopoverOpen}
+                    >
+                      <VolIcon className="w-5 h-5" aria-hidden="true" />
+                    </button>
+                    <div className="relative z-50">
+                      <button
+                        onClick={(e) => openRowMenu(e, track, album, true, false)}
+                        className="w-11 h-11 flex items-center justify-center rounded-full hover:bg-white/15 text-white/75 hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400 cursor-pointer"
+                        title="Más opciones"
+                        aria-label={`Más opciones para ${track.title}`}
+                      >
+                        <MoreHorizontal className="w-5 h-5" aria-hidden="true" />
+                      </button>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -1120,7 +1151,7 @@ export const ImmersivePlayer = ({
                   ]}
                 />
               </div>
-              {currentTab !== 'inmersion' && immersionToggle(true)}
+              {currentTab !== 'inmersion' && immersionToggle()}
            </div>
 
            {/* Tab Content: PISTAS, LETRA or COLA with Apple Rubber Band & Smooth Top-to-Bottom Cascade */}
