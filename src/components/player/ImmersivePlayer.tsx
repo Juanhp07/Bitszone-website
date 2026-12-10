@@ -926,8 +926,12 @@ export const ImmersivePlayer = ({
                         className="relative w-44 h-3 rounded-full bg-white/20 cursor-pointer touch-none flex items-center"
                       >
                         <div
-                          className="h-full rounded-full bg-gradient-to-r from-[#a855f7] to-[#e9d5ff] shadow-[0_0_12px_rgba(168,85,247,0.55)]"
-                          style={{ width: `${Math.max(0, Math.min(100, volume || 0))}%` }}
+                          className="h-full rounded-full"
+                          style={{
+                            width: `${Math.max(0, Math.min(100, volume || 0))}%`,
+                            background: `linear-gradient(90deg, color-mix(in srgb, ${dominantColor} 78%, white 22%), color-mix(in srgb, ${dominantColor} 30%, white 70%))`,
+                            boxShadow: `0 0 14px ${dominantColor}`,
+                          }}
                         />
                         <div
                           className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-5 h-5 rounded-full bg-white shadow-[0_2px_10px_rgba(0,0,0,0.45)] pointer-events-none"
