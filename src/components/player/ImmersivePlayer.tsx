@@ -760,22 +760,22 @@ export const ImmersivePlayer = ({
         }`}
       >
 
-        {/* Album ambience: Apple Music-style slow drifting blurred cover layers */}
+        {/* Album ambience: Apple Music-style drifting & breathing blurred cover layers */}
         <div className="fixed inset-0 z-0 pointer-events-none overflow-hidden">
           <style>{`
             @keyframes bzAmbientDriftA {
-              0%   { transform: translate3d(-4%, -3%, 0) scale(1.28) rotate(0deg); }
-              33%  { transform: translate3d(5%, 3%, 0) scale(1.38) rotate(8deg); }
-              66%  { transform: translate3d(-2%, 6%, 0) scale(1.32) rotate(-6deg); }
-              100% { transform: translate3d(-4%, -3%, 0) scale(1.28) rotate(0deg); }
+              0%   { transform: translate3d(-10%, -8%, 0) scale(1.15) rotate(0deg); }
+              33%  { transform: translate3d(12%, 7%, 0) scale(1.62) rotate(14deg); }
+              66%  { transform: translate3d(-7%, 11%, 0) scale(1.38) rotate(-10deg); }
+              100% { transform: translate3d(-10%, -8%, 0) scale(1.15) rotate(0deg); }
             }
             @keyframes bzAmbientDriftB {
-              0%   { transform: translate3d(5%, 4%, 0) scale(1.35) rotate(0deg); }
-              50%  { transform: translate3d(-6%, -5%, 0) scale(1.45) rotate(-10deg); }
-              100% { transform: translate3d(5%, 4%, 0) scale(1.35) rotate(0deg); }
+              0%   { transform: translate3d(11%, 9%, 0) scale(1.2) rotate(0deg); }
+              50%  { transform: translate3d(-12%, -10%, 0) scale(1.72) rotate(-16deg); }
+              100% { transform: translate3d(11%, 9%, 0) scale(1.2) rotate(0deg); }
             }
-            .bz-ambient-layer-a { animation: bzAmbientDriftA 26s ease-in-out infinite; will-change: transform; }
-            .bz-ambient-layer-b { animation: bzAmbientDriftB 34s ease-in-out infinite; will-change: transform; }
+            .bz-ambient-layer-a { animation: bzAmbientDriftA 14s ease-in-out infinite; will-change: transform; }
+            .bz-ambient-layer-b { animation: bzAmbientDriftB 18s ease-in-out infinite; will-change: transform; }
             @media (prefers-reduced-motion: reduce) {
               .bz-ambient-layer-a, .bz-ambient-layer-b { animation: none !important; }
             }
@@ -792,11 +792,11 @@ export const ImmersivePlayer = ({
                 className="absolute inset-0"
               >
                 <div
-                  className="bz-ambient-layer-a absolute -inset-12 bg-cover bg-center blur-[110px] saturate-150 opacity-85"
+                  className="bz-ambient-layer-a absolute -inset-24 bg-cover bg-center blur-[85px] saturate-150 opacity-85"
                   style={{ backgroundImage: `url(${coverSource})` }}
                 />
                 <div
-                  className="bz-ambient-layer-b absolute -inset-16 bg-cover bg-center blur-[140px] saturate-[1.8] opacity-55 mix-blend-screen"
+                  className="bz-ambient-layer-b absolute -inset-24 bg-cover bg-center blur-[115px] saturate-[1.8] opacity-60 mix-blend-screen"
                   style={{ backgroundImage: `url(${coverSource})` }}
                 />
               </motion.div>
@@ -1143,7 +1143,7 @@ export const ImmersivePlayer = ({
           ref={sheetRef}
           data-sheet
           style={isMobile ? { transform: sheetTransform(sheetOpen) } : undefined}
-          className={`${currentTab === 'inmersion' ? 'hidden' : 'flex'} group/list max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-40 max-md:h-[88dvh] max-md:rounded-t-[28px] max-md:border-t max-md:border-white/10 max-md:bg-black/45 max-md:backdrop-blur-3xl max-md:backdrop-saturate-150 max-md:shadow-[0_-20px_60px_rgba(0,0,0,0.5)] max-md:transition-transform max-md:duration-500 w-full md:w-[48%] md:h-full shrink-0 relative overflow-hidden flex-col md:pt-[calc(19vh+14px)] pb-0 md:pb-[3vh] md:transition-transform md:ease-[cubic-bezier(0.32,0.72,0,1)] ease-[cubic-bezier(0.32,0.72,0,1)] ${isExpanded ? 'md:translate-y-0 md:duration-700 md:delay-75' : 'md:translate-y-10 md:duration-300'}`}
+          className={`${currentTab === 'inmersion' ? 'hidden' : 'flex'} group/list max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-40 max-md:h-[88dvh] max-md:rounded-t-[28px] max-md:border-t max-md:border-white/10 max-md:bg-black/45 max-md:backdrop-blur-3xl max-md:backdrop-saturate-150 max-md:shadow-[0_-20px_60px_rgba(0,0,0,0.5)] max-md:transition-transform max-md:duration-500 w-full md:w-[48%] md:h-full shrink-0 relative max-md:overflow-hidden md:overflow-visible flex-col md:pt-[calc(19vh+14px)] pb-0 md:pb-[3vh] md:transition-transform md:ease-[cubic-bezier(0.32,0.72,0,1)] ease-[cubic-bezier(0.32,0.72,0,1)] ${isExpanded ? 'md:translate-y-0 md:duration-700 md:delay-75' : 'md:translate-y-10 md:duration-300'}`}
         >
            {/* Phones: grab handle — tap or drag to open/close the sheet */}
            <div
