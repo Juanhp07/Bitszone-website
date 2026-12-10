@@ -286,7 +286,7 @@ export const MiniPlayer = ({
         if (!control || control === e.currentTarget) onExpand();
       }}
       data-no-pressfx-self
-      className="w-full h-[80px] bg-transparent shrink-0 hidden md:flex items-center justify-between px-6 relative group/player rounded-none cursor-pointer"
+      className="w-full h-[80px] bg-transparent shrink-0 hidden md:grid md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-4 px-6 relative group/player rounded-none cursor-pointer"
     >
       {/* Decorative gradient overlay */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none">
@@ -308,7 +308,7 @@ export const MiniPlayer = ({
         <WavyProgress progress={activeProgress} isPlaying={isPlaying} />
       </div>
       {/* Left: Now Playing Info */}
-      <div className="flex items-center gap-4 w-[32%] min-w-[220px] max-w-[380px] relative z-10">
+      <div className="flex items-center gap-4 min-w-0 max-w-[380px] relative z-10">
         <div
           role="button"
           tabIndex={0}
@@ -358,7 +358,7 @@ export const MiniPlayer = ({
       </div>
 
       {/* Center: Playback Controls */}
-      <div className="flex flex-col items-center flex-1 max-w-[600px] relative z-10">
+      <div className="flex flex-col items-center justify-center shrink-0 relative z-10">
         <div className="flex items-center gap-3 lg:gap-6">
           <button
             className={`w-9 h-9 flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400 rounded-full cursor-pointer ${isShuffle ? "text-purple-500 drop-shadow-[0_0_8px_rgba(168,85,247,0.5)]" : "text-white/40 hover:text-white"} pop-press`}
@@ -450,7 +450,7 @@ export const MiniPlayer = ({
       </div>
 
       {/* Right: Volume & Extra */}
-      <div className="flex items-center justify-end gap-3.5 w-[30%] min-w-[220px] relative z-10">
+      <div className="flex items-center justify-end gap-3.5 min-w-0 relative z-10">
         <span className="text-sm font-medium text-white/60 tabular-nums whitespace-nowrap mr-1">{formatTime(currentSecs)} / {formatTime(durationSecs)}</span>
         <button
           onClick={onToggleLyrics}
