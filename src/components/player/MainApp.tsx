@@ -1524,6 +1524,14 @@ export const MainApp = ({
                   <span className="font-medium text-white/90">Agregar a favoritos</span>
                   <kbd className="bg-white/10 text-white/95 px-2.5 py-1 rounded-lg font-mono text-xs border border-white/15 shadow-sm shrink-0">{formatKeyName(generalSettings.shortcuts.toggleFavorite)}</kbd>
                 </div>
+                <div className="flex justify-between items-center gap-4 py-0.5">
+                  <span className="font-medium text-white/90">Cola (reproductor)</span>
+                  <kbd className="bg-white/10 text-white/95 px-2.5 py-1 rounded-lg font-mono text-xs border border-white/15 shadow-sm shrink-0">{formatKeyName(generalSettings.shortcuts.openQueue)}</kbd>
+                </div>
+                <div className="flex justify-between items-center gap-4 py-0.5">
+                  <span className="font-medium text-white/90">Modo inmersión</span>
+                  <kbd className="bg-white/10 text-white/95 px-2.5 py-1 rounded-lg font-mono text-xs border border-white/15 shadow-sm shrink-0">{formatKeyName(generalSettings.shortcuts.toggleImmersion)}</kbd>
+                </div>
               </div>
             </motion.div>
           </motion.div>

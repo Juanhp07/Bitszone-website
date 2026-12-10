@@ -22,6 +22,8 @@ export interface CustomShortcuts {
   toggleShuffle: string;
   toggleFavorite: string;
   toggleMute: string;
+  openQueue: string;
+  toggleImmersion: string;
   openConfig: string;
 }
 
@@ -69,6 +71,8 @@ export const DEFAULT_SHORTCUTS: CustomShortcuts = {
   toggleShuffle: 'KeyA',
   toggleFavorite: 'KeyS',
   toggleMute: 'KeyM',
+  openQueue: 'KeyC',
+  toggleImmersion: 'KeyI',
   openConfig: 'Comma',
 };
 
@@ -110,6 +114,8 @@ export const SHORTCUT_DEFINITIONS: Array<{
   { id: 'toggleShuffle', label: 'Modo aleatorio', description: 'Mezcla aleatoriamente el orden de las canciones', defaultKey: 'KeyA' },
   { id: 'toggleFavorite', label: 'Favoritos', description: 'Agrega o quita la canción actual de favoritos', defaultKey: 'KeyS' },
   { id: 'toggleMute', label: 'Silenciar / Reactivar', description: 'Silencia instantáneamente el reproductor', defaultKey: 'KeyM' },
+  { id: 'openQueue', label: 'Cola (reproductor)', description: 'Abre la pestaña Cola dentro del reproductor gigante', defaultKey: 'KeyC' },
+  { id: 'toggleImmersion', label: 'Modo inmersión', description: 'Activa o desactiva el modo inmersión en el reproductor gigante', defaultKey: 'KeyI' },
   { id: 'openConfig', label: 'Configuración', description: 'Abre o cierra este panel de configuración', defaultKey: 'Comma' },
 ];
 
