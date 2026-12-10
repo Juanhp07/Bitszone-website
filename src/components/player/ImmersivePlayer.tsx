@@ -672,12 +672,14 @@ export const ImmersivePlayer = ({
   const coverRimOpacity = useTransform(coverSHover, [0, 1], [0, 0.65]);
   const coverDepthOpacity = useTransform(coverSHover, [0, 1], [0, 1]);
 
+  const coverSlotRef = useRef<HTMLDivElement>(null);
+
   const computeCoverDelta = (): CoverFlipDelta => {
     const vw = typeof window !== 'undefined' ? window.innerWidth : 1280;
     const vh = typeof window !== 'undefined' ? window.innerHeight : 800;
     const targetCx = vw / 2;
     const targetCy = vh * 0.47;
-    const el = coverRef.current;
+    const el = coverSlotRef.current ?? coverRef.current;
     if (!el) {
       return {
         tx: 0,
@@ -719,9 +721,18 @@ export const ImmersivePlayer = ({
 
   useEffect(() => {
     if (!isCoverFocused) return;
-    const onResize = () => setCoverFlipDelta(computeCoverDelta());
-    window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
+    const syncCenter = () => setCoverFlipDelta(computeCoverDelta());
+    const onFullscreen = () => {
+      syncCenter();
+      requestAnimationFrame(syncCenter);
+      window.setTimeout(syncCenter, 120);
+    };
+    window.addEventListener('resize', syncCenter);
+    document.addEventListener('fullscreenchange', onFullscreen);
+    return () => {
+      window.removeEventListener('resize', syncCenter);
+      document.removeEventListener('fullscreenchange', onFullscreen);
+    };
   }, [isCoverFocused]);
 
   useEffect(() => {
@@ -987,7 +998,7 @@ export const ImmersivePlayer = ({
            {/* Floating Content: Album Title -> Square -> Artist -> Player Controls */}
            <div className="relative z-30 flex flex-col items-center justify-center w-full max-w-2xl">
               {/* Cover + vinyl + reactions dock: the album page's left column, carried into the player */}
-              <div className="relative md:mr-[min(11vw,190px)]">
+              <div ref={coverSlotRef} className="relative md:mr-[min(11vw,190px)]">
                 {/* Vinyl peeking out (desktop), spinning only while playing */}
                 <div
                   aria-hidden="true"

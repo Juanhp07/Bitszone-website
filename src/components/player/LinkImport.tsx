@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link2, MoreHorizontal, Play, Trash2 } from 'lucide-react';
 import { TrackMenu } from './TrackMenu';
 import { youtubeId, parseVideoTitle } from '../../lib/musicLink';
@@ -8,7 +8,123 @@ import type { Track, Album } from './types';
 
 type Video = { id: string; title: string; artist?: string; album?: string; cover?: string; year?: string; genre?: string; duration?: number };
 
-/** Title and channel from YouTube, then album and cover from iTunes. */
+const loadCorsImage = (url: string) =>
+  new Promise<HTMLImageElement | null>((resolve) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => (img.naturalWidth > 120 && img.naturalHeight > 90 ? resolve(img) : resolve(null));
+    img.onerror = () => resolve(null);
+    img.src = url;
+  });
+
+/** Crops uniform/black letterbox and pillarbox bars from a YouTube thumbnail and returns a crisp square data URL. */
+function cropSquareArtwork(img: HTMLImageElement): string | null {
+  try {
+    const w = img.naturalWidth;
+    const h = img.naturalHeight;
+    const probe = document.createElement('canvas');
+    probe.width = w;
+    probe.height = h;
+    const pctx = probe.getContext('2d', { willReadFrequently: true });
+    if (!pctx) return null;
+    pctx.drawImage(img, 0, 0);
+    const { data } = pctx.getImageData(0, 0, w, h);
+
+    const isUniformOrBlackRow = (y: number, x0: number, x1: number) => {
+      let min = 255, max = 0, sumR = 0, sumG = 0, sumB = 0, count = 0;
+      const step = Math.max(1, Math.floor((x1 - x0) / 48));
+      for (let x = x0; x < x1; x += step) {
+        const i = (y * w + x) * 4;
+        const r = data[i], g = data[i + 1], b = data[i + 2];
+        const luma = (r + g + b) / 3;
+        if (luma < min) min = luma;
+        if (luma > max) max = luma;
+        sumR += r; sumG += g; sumB += b; count++;
+      }
+      if (!count) return false;
+      if (max < 24) return true;
+      if (max - min > 14) return false;
+      const avgR = sumR / count, avgG = sumG / count, avgB = sumB / count;
+      let maxDiff = 0;
+      for (let x = x0; x < x1; x += step) {
+        const i = (y * w + x) * 4;
+        const diff = Math.abs(data[i] - avgR) + Math.abs(data[i + 1] - avgG) + Math.abs(data[i + 2] - avgB);
+        if (diff > maxDiff) maxDiff = diff;
+      }
+      return maxDiff < 24;
+    };
+
+    const isUniformOrBlackCol = (x: number, y0: number, y1: number) => {
+      let min = 255, max = 0, sumR = 0, sumG = 0, sumB = 0, count = 0;
+      const step = Math.max(1, Math.floor((y1 - y0) / 48));
+      for (let y = y0; y < y1; y += step) {
+        const i = (y * w + x) * 4;
+        const r = data[i], g = data[i + 1], b = data[i + 2];
+        const luma = (r + g + b) / 3;
+        if (luma < min) min = luma;
+        if (luma > max) max = luma;
+        sumR += r; sumG += g; sumB += b; count++;
+      }
+      if (!count) return false;
+      if (max < 24) return true;
+      if (max - min > 14) return false;
+      const avgR = sumR / count, avgG = sumG / count, avgB = sumB / count;
+      let maxDiff = 0;
+      for (let y = y0; y < y1; y += step) {
+        const i = (y * w + x) * 4;
+        const diff = Math.abs(data[i] - avgR) + Math.abs(data[i + 1] - avgG) + Math.abs(data[i + 2] - avgB);
+        if (diff > maxDiff) maxDiff = diff;
+      }
+      return maxDiff < 24;
+    };
+
+    let top = 0;
+    let bottom = h - 1;
+    const maxYTrim = Math.floor(h * 0.25);
+    while (top < maxYTrim && isUniformOrBlackRow(top, 0, w)) top++;
+    while (bottom > h - 1 - maxYTrim && isUniformOrBlackRow(bottom, 0, w)) bottom--;
+
+    let left = 0;
+    let right = w - 1;
+    const maxXTrim = Math.floor(w * 0.34);
+    while (left < maxXTrim && isUniformOrBlackCol(left, top, bottom + 1)) left++;
+    while (right > w - 1 - maxXTrim && isUniformOrBlackCol(right, top, bottom + 1)) right--;
+
+    const cw = Math.max(1, right - left + 1);
+    const ch = Math.max(1, bottom - top + 1);
+    const side = Math.min(cw, ch);
+    const sx = left + (cw - side) / 2;
+    const sy = top + (ch - side) / 2;
+
+    const outSize = Math.min(600, Math.round(side));
+    const out = document.createElement('canvas');
+    out.width = outSize;
+    out.height = outSize;
+    const octx = out.getContext('2d');
+    if (!octx) return null;
+    octx.drawImage(img, sx, sy, side, side, 0, 0, outSize, outSize);
+    return out.toDataURL('image/jpeg', 0.9);
+  } catch {
+    return null;
+  }
+}
+
+async function fetchCleanYoutubeCover(id: string): Promise<string> {
+  const candidates = [
+    `https://i.ytimg.com/vi/${id}/maxresdefault.jpg`,
+    `https://i.ytimg.com/vi/${id}/sddefault.jpg`,
+    `https://i.ytimg.com/vi/${id}/hqdefault.jpg`,
+  ];
+  for (const url of candidates) {
+    const img = await loadCorsImage(url);
+    if (!img) continue;
+    const cropped = cropSquareArtwork(img);
+    return cropped ?? url;
+  }
+  return `https://i.ytimg.com/vi/${id}/hqdefault.jpg`;
+}
+
+/** Title and channel from YouTube, then album and cover from iTunes (or clean cropped YouTube artwork). */
 async function describe(id: string): Promise<Video> {
   let raw = 'Video de YouTube', channel = '';
   try {
@@ -17,12 +133,13 @@ async function describe(id: string): Promise<Video> {
   } catch { /* keep the generic title */ }
   const { artist, title } = parseVideoTitle(raw, channel);
   const hit = await findSong(title, artist);
+  const cover = hit?.artworkUrl100?.replace('100x100', '600x600') ?? await fetchCleanYoutubeCover(id);
   return {
     id,
     title: hit?.trackName ?? title,
     artist: hit?.artistName ?? (artist || 'YouTube'),
     album: hit?.collectionName ?? 'YouTube',
-    cover: hit?.artworkUrl100?.replace('100x100', '600x600') ?? `https://i.ytimg.com/vi/${id}/hqdefault.jpg`,
+    cover,
     year: hit?.releaseDate?.slice(0, 4) ?? '',
     genre: hit?.primaryGenreName ?? '',
     duration: hit?.trackTimeMillis ?? 0,
@@ -44,7 +161,15 @@ const KEY = 'bz_youtube_links';
 const load = (): Video[] => { try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch { return []; } };
 
 /** Paste a link: a direct audio file is saved to the library; a YouTube link plays in the Bitszone player. */
-export const LinkImport = ({ onFile, onPlayTrack }: { onFile: (file: File) => Promise<void>; onPlayTrack: (track: Track, album: Album) => void }) => {
+export const LinkImport = ({
+  onFile,
+  onPlayTrack,
+  onCountChange,
+}: {
+  onFile: (file: File) => Promise<void>;
+  onPlayTrack: (track: Track, album: Album) => void;
+  onCountChange?: (count: number) => void;
+}) => {
   const [text, setText] = useState('');
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
@@ -53,8 +178,40 @@ export const LinkImport = ({ onFile, onPlayTrack }: { onFile: (file: File) => Pr
   const [menu, setMenu] = useState<{ track: Track; album: Album; x: number; y: number } | null>(null);
 
   const save = (list: Video[]) => { setVideos(list); localStorage.setItem(KEY, JSON.stringify(list)); };
+
+  useEffect(() => {
+    onCountChange?.(videos.length);
+  }, [videos.length, onCountChange]);
+
+  // Upgrade previously saved raw i.ytimg.com covers to cropped square covers without black bars
+  useEffect(() => {
+    const stale = videos.filter(v => !v.cover || v.cover.includes('i.ytimg.com'));
+    if (!stale.length) return;
+    let cancelled = false;
+    (async () => {
+      const updates = new Map<string, string>();
+      for (const v of stale) {
+        const clean = await fetchCleanYoutubeCover(v.id);
+        if (cancelled) return;
+        if (clean && clean !== v.cover) updates.set(v.id, clean);
+      }
+      if (updates.size > 0 && !cancelled) {
+        setVideos(prev => {
+          const next = prev.map(v => updates.has(v.id) ? { ...v, cover: updates.get(v.id)! } : v);
+          try { localStorage.setItem(KEY, JSON.stringify(next)); } catch {}
+          return next;
+        });
+      }
+    })();
+    return () => { cancelled = true; };
+  }, []);
+
   const play = async (video: Video) => {
-    const full = video.artist ? video : await describe(video.id); // links saved by the first version have no details
+    let full = video.artist ? video : await describe(video.id); // links saved by the first version have no details
+    if (full.cover?.includes('i.ytimg.com')) {
+      const clean = await fetchCleanYoutubeCover(full.id);
+      if (clean !== full.cover) full = { ...full, cover: clean };
+    }
     if (full !== video) save(videos.map(v => (v.id === full.id ? full : v)));
     onPlayTrack(...asTrack(full));
   };

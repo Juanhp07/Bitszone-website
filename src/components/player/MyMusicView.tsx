@@ -10,6 +10,7 @@ type Group = { album: Album; songs: LocalSong[] };
 
 export const MyMusicView = ({ onPlayTrack }: { onPlayTrack: (track: Track, album: Album, opts?: { mode: 'context' }) => void }) => {
   const [groups, setGroups] = useState<Group[]>([]);
+  const [linkCount, setLinkCount] = useState(0);
   const [progress, setProgress] = useState('');
   const [dragging, setDragging] = useState(false);
   const [open, setOpen] = useState<{ id: Album['id']; list: { title: string; number: number }[] | null } | null>(null);
@@ -66,7 +67,7 @@ export const MyMusicView = ({ onPlayTrack }: { onPlayTrack: (track: Track, album
     setOpen(current => (current?.id === album.id ? { id: album.id, list } : current));
   };
 
-  const totalSongs = groups.reduce((acc, g) => acc + g.songs.length, 0);
+  const totalSongs = groups.reduce((acc, g) => acc + g.songs.length, 0) + linkCount;
 
   return (
     <div
@@ -100,9 +101,9 @@ export const MyMusicView = ({ onPlayTrack }: { onPlayTrack: (track: Track, album
       />
 
       <div className="px-4 md:px-8 pt-2">
-        <LinkImport onFile={file => add([file])} onPlayTrack={onPlayTrack} />
+        <LinkImport onFile={file => add([file])} onPlayTrack={onPlayTrack} onCountChange={setLinkCount} />
 
-        {!groups.length && !progress && (
+        {!groups.length && !linkCount && !progress && (
           <SectionEmpty
             type="mymusic"
             icon={Music}
