@@ -827,7 +827,11 @@ export const ImmersivePlayer = ({
         </div>
 
         {/* Botón Inmersión y Ajustes en la parte superior derecha */}
-        <div className="absolute top-3 md:top-8 xl:top-10 right-3 md:right-8 xl:right-10 z-50 flex items-center gap-2 md:gap-2.5">
+        <div
+          className={`absolute top-3 md:top-8 xl:top-10 right-3 md:right-8 xl:right-10 z-50 flex items-center gap-2 md:gap-2.5 transition-opacity duration-500 ${
+            controlsIdle ? 'opacity-0 pointer-events-none' : 'opacity-100 pointer-events-auto'
+          }`}
+        >
           {currentTab === 'inmersion' && !isYoutubeTrack && (
             <button
               onClick={() => setIsCavaSettingsOpen(true)}
@@ -1171,7 +1175,11 @@ export const ImmersivePlayer = ({
            />
            {/* Top Tabs (PISTAS / LETRA / COLA) - Left-aligned Liquid Glass Pill */}
            {/* a fixed 4.5rem above the list (which starts at 19vh), so the gap is the same on any screen height */}
-           <div className="md:absolute md:top-[calc(19vh-4.5rem)] md:left-6 md:right-12 xl:left-4 xl:right-[8rem] w-full md:w-auto mb-6 md:mb-0 shrink-0 z-40 flex items-center justify-between gap-3 px-5 md:px-0">
+           <div
+             className={`md:absolute md:top-[calc(19vh-4.5rem)] md:left-6 md:right-12 xl:left-4 xl:right-[8rem] w-full md:w-auto mb-6 md:mb-0 shrink-0 z-40 flex items-center justify-between gap-3 px-5 md:px-0 transition-opacity duration-500 ${
+               controlsIdle ? 'opacity-0 pointer-events-none' : 'opacity-100 pointer-events-auto'
+             }`}
+           >
               <div className={`${coverGlass} relative rounded-full p-1.5 w-[min(230px,calc(100vw-6.5rem))] sm:w-[250px] md:w-auto md:flex-1 md:min-w-0 md:max-w-[270px] transition-all duration-300`}>
                 <CoverGlassFill cover={coverSource} />
                 <LiquidTabs
