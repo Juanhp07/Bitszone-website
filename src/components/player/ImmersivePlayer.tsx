@@ -194,16 +194,23 @@ const coverFocusVariants = {
   initial: {
     x: 0,
     y: 0,
+    opacity: 1,
   },
   animate: (d: CoverFlipDelta) => ({
     x: d.tx,
     y: d.ty,
+    opacity: 1,
     transition: { duration: 0.58, ease: [0.32, 0.72, 0, 1] as const },
   }),
   exit: {
     x: 0,
     y: 0,
-    transition: { duration: 0.56, ease: [0.32, 0.72, 0, 1] as const },
+    opacity: [1, 1, 0],
+    transition: {
+      x: { duration: 0.54, ease: [0.32, 0.72, 0, 1] as const },
+      y: { duration: 0.54, ease: [0.32, 0.72, 0, 1] as const },
+      opacity: { duration: 0.54, times: [0, 0.8, 1], ease: 'easeOut' as const },
+    },
   },
 };
 
@@ -854,6 +861,8 @@ export const ImmersivePlayer = ({
 
   const [isCoverFocused, setIsCoverFocused] = useState(false);
   const [coverStageMounted, setCoverStageMounted] = useState(false);
+  const [coverHandoffReady, setCoverHandoffReady] = useState(false);
+  const coverHandoffTimerRef = useRef<number | null>(null);
   const [coverFlipDelta, setCoverFlipDelta] = useState<CoverFlipDelta>({
     originLeft: 120,
     originTop: 180,
@@ -894,9 +903,14 @@ export const ImmersivePlayer = ({
 
   const openCoverFocus = () => {
     if (isCoverFocused) return;
+    if (coverHandoffTimerRef.current) {
+      window.clearTimeout(coverHandoffTimerRef.current);
+      coverHandoffTimerRef.current = null;
+    }
     setVolPopoverOpen(false);
     setRowMenu(null);
     setSheetOpen(false);
+    setCoverHandoffReady(false);
     setCoverFlipDelta(computeCoverDelta());
     setCoverStageMounted(true);
     setIsCoverFocused(true);
@@ -905,6 +919,12 @@ export const ImmersivePlayer = ({
   const closeCoverFocus = () => {
     if (!isCoverFocused) return;
     setIsCoverFocused(false);
+    if (coverHandoffTimerRef.current) window.clearTimeout(coverHandoffTimerRef.current);
+    // Reveal the stationary cover underneath right as the 3D cover reaches (0, 0) and begins its final 20% dissolve
+    coverHandoffTimerRef.current = window.setTimeout(() => {
+      setCoverHandoffReady(true);
+      coverHandoffTimerRef.current = null;
+    }, 410);
   };
 
   useEffect(() => {
@@ -1178,8 +1198,8 @@ export const ImmersivePlayer = ({
                 {/* Vinyl peeking out (desktop), spinning only while playing */}
                 <div
                   aria-hidden="true"
-                  className={`hidden md:block absolute top-[5%] bottom-[5%] right-[5%] aspect-square transition-[opacity,transform] duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] ${
-                    isCoverFocused ? 'opacity-0 translate-x-0 scale-90 pointer-events-none' : 'opacity-100 translate-x-[48%] scale-100'
+                  className={`hidden md:block absolute top-[5%] bottom-[5%] right-[5%] aspect-square transition-[opacity,transform] duration-400 ease-[cubic-bezier(0.32,0.72,0,1)] ${
+                    (isCoverFocused || coverStageMounted) ? 'opacity-0 translate-x-0 scale-90 pointer-events-none' : 'opacity-100 translate-x-[48%] scale-100'
                   }`}
                 >
                   <div
@@ -1198,7 +1218,7 @@ export const ImmersivePlayer = ({
                 {/* Shadow tinted with the album color */}
                 <div
                   className={`absolute inset-4 translate-y-8 rounded-[22px] blur-3xl pointer-events-none z-0 ${
-                    coverStageMounted ? 'opacity-0' : 'opacity-70'
+                    (coverStageMounted && !coverHandoffReady) ? 'opacity-0' : 'opacity-70'
                   }`}
                   style={{ background: dominantColor }}
                   aria-hidden="true"
@@ -1218,7 +1238,7 @@ export const ImmersivePlayer = ({
                   title="Ver portada en 3D"
                   aria-label="Ver portada del álbum en 3D"
                   className={`relative z-10 w-[min(calc(100vw-48px),46dvh)] h-[min(calc(100vw-48px),46dvh)] md:w-[clamp(140px,min(28vw,540px,calc(100dvh-440px)),540px)] md:h-[clamp(140px,min(28vw,540px,calc(100dvh-440px)),540px)] aspect-square rounded-2xl md:rounded-[22px] overflow-hidden border border-white/20 shadow-[0_30px_80px_rgba(0,0,0,0.55)] shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400 ${
-                    coverStageMounted ? 'opacity-0 pointer-events-none' : 'opacity-100'
+                    (coverStageMounted && !coverHandoffReady) ? 'opacity-0 pointer-events-none' : 'opacity-100'
                   }`}
                 >
                   <img
@@ -1234,8 +1254,8 @@ export const ImmersivePlayer = ({
                 {/* Actions dock for the song (desktop), literally identical to AlbumView dock + volume control */}
                 <div
                   ref={volDockRef}
-                  className={`hidden md:block absolute -bottom-4 -right-2 z-20 transition-[opacity,transform] duration-400 ease-[cubic-bezier(0.32,0.72,0,1)] ${
-                    isCoverFocused ? 'opacity-0 scale-95 pointer-events-none' : 'opacity-100 scale-100'
+                  className={`hidden md:block absolute -bottom-4 -right-2 z-20 transition-[opacity,transform] duration-350 ease-[cubic-bezier(0.32,0.72,0,1)] ${
+                    (isCoverFocused || coverStageMounted) ? 'opacity-0 scale-95 pointer-events-none' : 'opacity-100 scale-100'
                   }`}
                 >
                   {volPopoverOpen && (
@@ -1921,7 +1941,10 @@ export const ImmersivePlayer = ({
         {/* 3D Interactive Focused Cover Stage */}
         <AnimatePresence
           custom={coverFlipDelta}
-          onExitComplete={() => setCoverStageMounted(false)}
+          onExitComplete={() => {
+            setCoverStageMounted(false);
+            setCoverHandoffReady(false);
+          }}
         >
           {isCoverFocused && (
             <FocusedCover3D
